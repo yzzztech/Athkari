@@ -1497,7 +1497,8 @@ body {
 }
 
 /* ═══ الشاشة الرئيسية ═══ */
-.home-screen { padding: 16px; max-width: 640px; margin: 0 auto; }
+/* مخفية افتراضياً — Home.show() وحدها من تُظهرها (تمنع تراكب الشاشات) */
+.home-screen { display: none; padding: 16px; max-width: 640px; margin: 0 auto; }
 .home-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
 .home-hijri { font-size: 14px; opacity: .7; }
 .home-week { display: flex; gap: 6px; }
