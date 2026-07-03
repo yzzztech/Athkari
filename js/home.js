@@ -143,3 +143,36 @@ const Home = (() => {
 
 // الرجوع من البطاقات → الرئيسية محدثة
 window.onCardsClosed = () => { Home.show(); updateStreakDisplay(); };
+
+// ─── التثبيت (Android: beforeinstallprompt) ───
+window.deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  window.deferredInstallPrompt = e;
+  const locEl = document.getElementById('homeLocation');
+  if (!locEl || document.getElementById('installBtn')) return;
+  const btn = document.createElement('button');
+  btn.id = 'installBtn';
+  btn.className = 'primary-btn';
+  btn.style.marginTop = '10px';
+  btn.textContent = '⬇️ ثبّت التطبيق';
+  btn.addEventListener('click', async () => {
+    window.deferredInstallPrompt.prompt();
+    await window.deferredInstallPrompt.userChoice;
+    window.deferredInstallPrompt = null;
+    btn.remove();
+  });
+  locEl.after(btn);
+});
+
+// ─── تلميح iOS: أضف للشاشة الرئيسية (مرة واحدة) ───
+(() => {
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  let shown = false;
+  try { shown = localStorage.getItem('athkari_ios_hint') === '1'; } catch (e) {}
+  if (isIOS && !standalone && !shown) {
+    try { localStorage.setItem('athkari_ios_hint', '1'); } catch (e) {}
+    setTimeout(() => showToast('💡 ثبّت أذكاري: زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»'), 3000);
+  }
+})();

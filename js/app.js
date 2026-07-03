@@ -33,6 +33,10 @@ function init() {
   Cards.init();
   Home.show();
   Home.refreshTimes(); // أوقات الصلاة بالخلفية ثم يعاد الرسم
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js'); // مسار نسبي → scope تحت /Athkari/
+  }
 }
 
 // ─── State Persistence ──────────────────
