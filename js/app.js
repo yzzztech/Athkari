@@ -30,10 +30,9 @@ function init() {
   setupEventListeners();
   updateStreakDisplay();
 
-  const defaultCat = AZKAR_DATA.categories[0].id;
-  setActiveCategory(defaultCat);
-
   Cards.init();
+  Home.show();
+  Home.refreshTimes(); // أوقات الصلاة بالخلفية ثم يعاد الرسم
 }
 
 // ─── State Persistence ──────────────────
@@ -117,7 +116,8 @@ function toggleTheme() {
 // ─── Render Tabs ────────────────────────
 function renderTabs() {
   const container = document.getElementById('categoryTabs');
-  container.innerHTML = AZKAR_DATA.categories.map((cat, i) => `
+  container.innerHTML = `<button class="cat-tab" id="backHomeTab">🏠 الرئيسية</button>` +
+    AZKAR_DATA.categories.map((cat, i) => `
     <button class="cat-tab cat-${cat.id} ${cat.id === state.activeCategory ? 'active' : ''}"
             data-cat="${cat.id}" style="--tab-index: ${i}">
       ${cat.icon} ${cat.name}
@@ -137,6 +137,9 @@ function renderTabs() {
   if (activeTab) {
     activeTab.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
   }
+
+  const backTab = document.getElementById('backHomeTab');
+  if (backTab) backTab.addEventListener('click', () => Home.show());
 }
 
 // ─── Set Active Category ────────────────

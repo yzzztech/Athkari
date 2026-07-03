@@ -1495,3 +1495,48 @@ body {
   background: none; border: none; opacity: .6; padding: 10px;
   cursor: pointer; font-family: inherit; font-size: 14px;
 }
+
+/* ═══ الشاشة الرئيسية ═══ */
+.home-screen { padding: 16px; max-width: 640px; margin: 0 auto; }
+.home-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.home-hijri { font-size: 14px; opacity: .7; }
+.home-week { display: flex; gap: 6px; }
+.week-dot {
+  width: 30px; height: 38px; border-radius: 10px;
+  display: grid; place-items: center; font-size: 10px;
+  background: rgba(13,148,136,.08); opacity: .75;
+}
+.week-dot.complete { background: var(--primary); color: #fff; opacity: 1; }
+.week-dot.partial { background: rgba(13,148,136,.35); }
+
+.suggest-card {
+  background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+  color: #fff; border-radius: 20px; padding: 22px;
+  text-align: center; margin-bottom: 18px;
+  box-shadow: 0 6px 24px rgba(13,148,136,.25);
+}
+.suggest-label { font-size: 13px; opacity: .85; }
+.suggest-title { font-size: 24px; font-weight: 700; margin: 8px 0; }
+.suggest-context { font-size: 13px; opacity: .85; margin-bottom: 10px; }
+.suggest-btn { background: #fff; color: var(--primary); margin-top: 6px; }
+.suggest-done { font-size: 18px; font-weight: 600; }
+
+.home-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.grid-item {
+  position: relative; background: var(--bg-card);
+  border: none; border-radius: 16px; padding: 14px 8px;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  font-family: inherit; font-size: 12px; cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0,0,0,.05);
+}
+.grid-item.done { outline: 2px solid var(--primary); }
+.grid-icon { font-size: 24px; }
+.grid-check {
+  position: absolute; top: 6px; inset-inline-start: 8px;
+  color: var(--primary); font-weight: 700;
+}
+.home-location { margin-top: 18px; text-align: center; font-size: 13px; opacity: .8; }
+.link-btn { background: none; border: none; color: var(--primary); cursor: pointer; font-family: inherit; }
+.loc-prompt p { margin-bottom: 10px; }
+.city-list { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.city-btn { border: 1px solid rgba(13,148,136,.3); border-radius: 12px; opacity: 1; }
