@@ -668,3 +668,5 @@ const AZKAR_DATA = {
     }
   }
 };
+
+if (typeof module !== 'undefined' && module.exports) module.exports = AZKAR_DATA;
