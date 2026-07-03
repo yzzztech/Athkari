@@ -45,8 +45,11 @@ self.addEventListener('fetch', e => {
     e.respondWith(
       fetch(e.request)
         .then(res => {
-          const copy = res.clone();
-          caches.open(CACHE + '-api').then(c => c.put(e.request, copy));
+          // لا نكاشي ردود الخطأ (404/500) — الـ opaque مسموح (خطوط Google عبر <link> بدون CORS)
+          if (res.ok || res.type === 'opaque') {
+            const copy = res.clone();
+            caches.open(CACHE + '-api').then(c => c.put(e.request, copy));
+          }
           return res;
         })
         .catch(() => caches.match(e.request))
