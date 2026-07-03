@@ -82,7 +82,7 @@ const Cards = (() => {
   function onDown(e) {
     const el = e.currentTarget;
     drag = { el, startX: e.clientX, dx: 0, t: Date.now(), moved: false, pid: e.pointerId };
-    el.setPointerCapture(e.pointerId);
+    try { el.setPointerCapture(e.pointerId); } catch (err) {} // أحداث اصطناعية/حواف أجهزة
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', onUp);
     el.addEventListener('pointercancel', onUp);
@@ -156,7 +156,14 @@ const Cards = (() => {
     el.style.transition = 'transform .3s ease-in, opacity .3s';
     el.style.transform = `translateX(-${window.innerWidth * 1.2}px) rotate(-20deg)`;
     el.style.opacity = '0';
-    setTimeout(() => { idx--; render(); }, 280); // التقدم المحفوظ يبقى — مراجعة فقط
+    // مجال عودة: اللمسة الخاطئة (mistouch) تُلغى — البطاقة السابقة ترجع
+    // مفتوحة للتصحيح: يُلغى إتمامها ويُنقص عدّادها لمسة واحدة
+    const prev = cat.azkar[idx - 1];
+    const pkey = keyFor(prev);
+    delete state.completed[pkey];
+    state.counters[pkey] = Math.max(0, (state.counters[pkey] || 0) - 1);
+    saveState();
+    setTimeout(() => { idx--; render(); }, 280);
   }
 
   // ─── الاحتفال ─────────────────────────
