@@ -23,7 +23,8 @@ const state = {
 // ─── Init ───────────────────────────────
 function init() {
   loadState();
-  loadStreaks();
+  StreakStore.load();
+  resetDailyProgress();
   applyTheme();
   renderTabs();
   setupEventListeners();
@@ -33,7 +34,6 @@ function init() {
   setActiveCategory(defaultCat);
 
   Cards.init();
-  window.testCards = id => Cards.open(id); // مؤقت — يُحذف في Task 6
 }
 
 // ─── State Persistence ──────────────────
@@ -61,24 +61,6 @@ function saveState() {
   } catch(e) {}
 }
 
-function loadStreaks() {
-  try {
-    const raw = localStorage.getItem(STREAK_KEY);
-    if (raw) state.streaks = JSON.parse(raw);
-  } catch(e) {}
-}
-
-function saveStreak() {
-  const today = new Date().toISOString().split('T')[0];
-  state.streaks[today] = true;
-  const keys = Object.keys(state.streaks).sort().slice(-90);
-  const trimmed = {};
-  keys.forEach(k => trimmed[k] = true);
-  state.streaks = trimmed;
-  localStorage.setItem(STREAK_KEY, JSON.stringify(trimmed));
-  updateStreakDisplay();
-}
-
 function loadQuranBookmarks() {
   try {
     const raw = localStorage.getItem(QURAN_BOOKMARKS_KEY);
@@ -94,23 +76,31 @@ function saveQuranBookmarks() {
 function updateStreakDisplay() {
   const streakEl = document.getElementById('streakDisplay');
   if (!streakEl) return;
-  const today = new Date().toISOString().split('T')[0];
-  const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-
-  // Count consecutive days
-  let streak = 0;
-  const d = new Date();
-  while (state.streaks[d.toISOString().split('T')[0]]) {
-    streak++;
-    d.setDate(d.getDate() - 1);
-  }
-
-  if (state.streaks[today] || state.streaks[yesterday]) {
-    streakEl.innerHTML = `🔥 ${streak}`;
+  const n = StreakStore.current();
+  if (n > 0) {
+    streakEl.innerHTML = `🔥 ${n}`;
     streakEl.style.display = 'inline';
   } else {
     streakEl.style.display = 'none';
   }
+}
+
+window.onCategoryCompleted = () => updateStreakDisplay();
+
+// ─── تصفير التقدم اليومي عند بداية يوم جديد (فجر) ─────
+// التقدم يُصفّر مع بداية نافذة اليوم الجديدة (الفجر) — بدونه كل الأذكار تظهر مكتملة غداً
+function resetDailyProgress() {
+  const today = StreakStore.todayStr();
+  let last = null;
+  try { last = localStorage.getItem('athkari_progress_day'); } catch (e) {}
+  if (last === today) return;
+  AZKAR_DATA.categories.forEach(c => (c.azkar || []).forEach(z => {
+    const key = `${c.id}-${z.id}`;
+    delete state.completed[key];
+    delete state.counters[key];
+  }));
+  saveState();
+  try { localStorage.setItem('athkari_progress_day', today); } catch (e) {}
 }
 
 // ─── Theme ───────────────────────────────
@@ -162,8 +152,9 @@ function setActiveCategory(catId) {
     document.getElementById('progressSection').style.display = 'none';
     renderPrayer();
   } else {
-    document.getElementById('progressSection').style.display = 'flex';
-    renderAzkar(catId);
+    // فئات الأذكار → بطاقات ملء الشاشة (v3)
+    document.getElementById('progressSection').style.display = 'none';
+    Cards.open(catId);
   }
 }
 
@@ -340,7 +331,7 @@ function toggleSingle(key) {
   } else {
     state.completed[key] = true;
     state.counters[key] = 1;
-    saveStreak();
+    updateStreakDisplay();
     showToast('✓ أتممت الذكر');
     // Haptic feedback if available
     if (navigator.vibrate) navigator.vibrate(30);
@@ -355,7 +346,7 @@ function increment(key, target) {
   if (current >= target) {
     state.counters[key] = target;
     state.completed[key] = true;
-    saveStreak();
+    updateStreakDisplay();
     showToast('✓ أتممت الذكر');
     if (navigator.vibrate) navigator.vibrate([20, 50, 20]);
   } else {
@@ -397,7 +388,7 @@ function completeAll(catId) {
       state.counters[key] = z.count;
       state.completed[key] = true;
     });
-    saveStreak();
+    updateStreakDisplay();
     showToast('✓ بارك الله فيك — أتممت جميع الأذكار');
   }
   renderAzkar(catId);
@@ -475,7 +466,7 @@ function setupSearch() {
 
   const searchIndex = [];
   AZKAR_DATA.categories.forEach(cat => {
-    cat.azkar.forEach(z => {
+    (cat.azkar || []).forEach(z => {
       searchIndex.push({
         catId: cat.id,
         catName: cat.name,
