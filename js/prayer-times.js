@@ -103,7 +103,11 @@ const PrayerTimes = (() => {
     const k = dateKey(tm);
     if (cache[k]) return;
     try {
-      cache[k] = await fetchDay(tm, loc);
+      const day = await fetchDay(tm, loc);
+      // الموقع تغيّر أثناء الجلب → الكاش القديم باطل، لا نكتب
+      const cur = getLocation();
+      if (!cur || cur.lat !== loc.lat || cur.lon !== loc.lon) return;
+      cache[k] = day;
       writeCache(cache);
     } catch (e) {}
   }
