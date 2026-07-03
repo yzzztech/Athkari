@@ -14,11 +14,16 @@ const Cards = (() => {
   const stack = () => document.getElementById('cardsStack');
   const keyFor = z => `${cat.id}-${z.id}`;
 
-  function open(catId) {
+  function open(catId, zikrId) {
     cat = AZKAR_DATA.categories.find(c => c.id === catId);
     if (!cat || !cat.azkar || !cat.azkar.length) return;
-    const first = cat.azkar.findIndex(z => !state.completed[keyFor(z)]);
-    idx = first === -1 ? cat.azkar.length : first; // كله مكتمل → احتفال مباشرة
+    let target = -1;
+    if (zikrId !== undefined) target = cat.azkar.findIndex(z => z.id === zikrId);
+    if (target === -1) {
+      const first = cat.azkar.findIndex(z => !state.completed[keyFor(z)]);
+      target = first === -1 ? cat.azkar.length : first; // كله مكتمل → احتفال مباشرة
+    }
+    idx = target;
     screen().classList.add('open');
     screen().setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
@@ -103,17 +108,28 @@ const Cards = (() => {
     el.removeEventListener('pointerup', onUp);
     el.removeEventListener('pointercancel', onUp);
     drag = null;
+    if (e.type === 'pointercancel') { // إلغاء (سحب رأسي أصلي مثلاً) لا يُحسب تسبيحة أبداً
+      el.style.transition = 'transform .25s ease';
+      el.style.transform = '';
+      return;
+    }
+    const target = e.target;
     const w = window.innerWidth;
     const velocity = Math.abs(dx) / Math.max(Date.now() - t, 1);
-    if (!moved && Date.now() - t < 400) return tap(el);
+    if (!moved && Date.now() - t < 400) return tap(el, target);
     if (dx > w * 0.3 || (dx > 40 && velocity > 0.6)) return flyOut(el);   // يمين (فيزيائي) = التالي
     if (dx < -w * 0.3 || (dx < -40 && velocity > 0.6)) return goBack(el); // يسار = السابق
     el.style.transition = 'transform .25s ease';
     el.style.transform = '';
   }
 
-  function tap(el) {
+  function tap(el, target) {
     // الضغط على "الفضل" أو رابط داخلي لا يُحسب تسبيحة
+    if (target && target.closest('.zcard-fadl')) {
+      el.style.transition = 'transform .25s ease';
+      el.style.transform = '';
+      return;
+    }
     const z = cat.azkar[idx];
     const key = keyFor(z);
     if (state.completed[key]) return flyOut(el); // مكتملة أصلاً → التالي
@@ -207,6 +223,9 @@ const Cards = (() => {
 
   function init() {
     document.getElementById('cardsCloseBtn').addEventListener('click', close);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && screen().classList.contains('open')) close();
+    });
   }
 
   return { open, close, init, completedCategoriesToday };

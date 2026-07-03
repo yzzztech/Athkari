@@ -134,6 +134,7 @@ const Home = (() => {
 
   async function refreshTimes() {
     PT_TODAY = await PrayerTimes.getToday();
+    resetDailyProgress(); // الفجر الحقيقي متاح الآن — أعد التحقق من حدود اليوم
     render();
     if (typeof Notify !== 'undefined') Notify.schedule();
   }

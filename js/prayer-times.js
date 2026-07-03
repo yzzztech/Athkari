@@ -23,8 +23,8 @@ const PrayerTimes = (() => {
   }
 
   function setLocation(loc) {
-    localStorage.setItem(LOC_KEY, JSON.stringify(loc));
-    localStorage.removeItem(CACHE_KEY); // موقع جديد = كاش قديم باطل
+    try { localStorage.setItem(LOC_KEY, JSON.stringify(loc)); } catch (e) {}
+    try { localStorage.removeItem(CACHE_KEY); } catch (e) {} // موقع جديد = كاش قديم باطل
   }
 
   function requestGeolocation() {
@@ -43,8 +43,9 @@ const PrayerTimes = (() => {
   }
 
   function toMinutes(hhmm) {
-    const [h, m] = hhmm.split(':').map(Number);
-    return h * 60 + m;
+    // Aladhan قد يرجع "04:12 (+03)" — نلتقط الرقمين الأولين فقط
+    const m = hhmm.match(/^(\d{1,2}):(\d{2})/);
+    return m ? (+m[1]) * 60 + +m[2] : 0;
   }
 
   // Aladhan يطلب DD-MM-YYYY

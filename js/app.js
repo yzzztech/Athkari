@@ -37,6 +37,14 @@ function init() {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js'); // مسار نسبي → scope تحت /Athkari/
   }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      resetDailyProgress();
+      if (typeof Home !== 'undefined') Home.render();
+      if (typeof Notify !== 'undefined') Notify.schedule();
+    }
+  });
 }
 
 // ─── State Persistence ──────────────────
@@ -96,7 +104,7 @@ function resetDailyProgress() {
   const today = StreakStore.todayStr();
   let last = null;
   try { last = localStorage.getItem('athkari_progress_day'); } catch (e) {}
-  if (last === today) return;
+  if (last && last >= today) return;
   AZKAR_DATA.categories.forEach(c => (c.azkar || []).forEach(z => {
     const key = `${c.id}-${z.id}`;
     delete state.completed[key];
@@ -571,15 +579,11 @@ function setupSearch() {
 
 function navigateToSearchResult(catId, zikrId) {
   document.getElementById('searchOverlay').classList.remove('active');
-  setActiveCategory(catId);
-  setTimeout(() => {
-    const card = document.querySelector(`[data-key="${catId}-${zikrId}"]`);
-    if (card) {
-      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      card.style.boxShadow = '0 0 0 3px var(--primary)';
-      setTimeout(() => card.style.boxShadow = '', 2500);
-    }
-  }, 300);
+  if (catId === 'quran') {
+    setActiveCategory(catId);
+    return;
+  }
+  Cards.open(catId, zikrId);
 }
 
 function truncateText(text, max) {
