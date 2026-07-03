@@ -31,6 +31,9 @@ function init() {
 
   const defaultCat = AZKAR_DATA.categories[0].id;
   setActiveCategory(defaultCat);
+
+  Cards.init();
+  window.testCards = id => Cards.open(id); // مؤقت — يُحذف في Task 6
 }
 
 // ─── State Persistence ──────────────────

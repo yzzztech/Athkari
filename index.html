@@ -72,10 +72,25 @@
     </div>
   </main>
 
+  <!-- Cards Screen (fullscreen overlay) -->
+  <div class="cards-screen" id="cardsScreen" aria-hidden="true">
+    <header class="cards-top">
+      <button class="icon-btn" id="cardsCloseBtn" aria-label="إغلاق">✕</button>
+      <div class="cards-progress"><div class="cards-progress-fill" id="cardsProgressFill"></div></div>
+      <span class="cards-progress-text" id="cardsProgressText"></span>
+    </header>
+    <div class="cards-stack" id="cardsStack"></div>
+    <p class="cards-hint">اضغط البطاقة للتسبيح · اسحب يميناً للتالي · يساراً للسابق</p>
+  </div>
+
   <!-- Toast -->
   <div class="toast" id="toast"></div>
 
   <script src="js/data.js"></script>
+  <script src="js/streak.js"></script>
+  <script src="js/smart.js"></script>
+  <script src="js/prayer-times.js"></script>
+  <script src="js/cards.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
