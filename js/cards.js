@@ -186,6 +186,7 @@ const Cards = (() => {
     if (nextBtn) nextBtn.addEventListener('click', () => open(next.catId));
     document.getElementById('doneCloseBtn').addEventListener('click', close);
     if (navigator.vibrate) navigator.vibrate([30, 60, 30, 60, 80]);
+    if (typeof Notify !== 'undefined') Notify.maybeAsk();
   }
 
   // الفئات المكتملة (كل أذكارها منجزة) — لتغذية الاقتراح
