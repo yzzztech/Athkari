@@ -24,9 +24,45 @@ const Home = (() => {
     renderHijri();
     renderWeek();
     renderSuggestion();
+    renderPTimes();
     renderGrid();
     renderLocation();
   }
+
+  // "4:12 ص" من دقائق منتصف الليل
+  function fmt12(min) {
+    const h = Math.floor(min / 60), m = min % 60;
+    const suffix = h < 12 ? 'ص' : 'م';
+    let h12 = h % 12; if (h12 === 0) h12 = 12;
+    return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+  }
+
+  // شريط أوقات الأذان + العدّاد التنازلي للأذان القادم
+  function renderPTimes() {
+    const bar = el('ptimesBar');
+    if (!bar) return;
+    const t = PT_TODAY ? PT_TODAY.timings : null;
+    if (!t) { bar.innerHTML = ''; return; }
+    const now = new Date();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const next = Smart.nextPrayer(nowMin, t);
+    const NAMES = { fajr: 'الفجر', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
+    const remain = next.minutes >= 60
+      ? `${Math.floor(next.minutes / 60)} س ${next.minutes % 60} د`
+      : `${next.minutes} دقيقة`;
+    bar.innerHTML = `
+      <div class="ptimes-countdown">🕌 أذان ${next.name} بعد <strong>${remain}</strong></div>
+      <div class="ptimes-row">
+        ${['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].map(k => `
+          <div class="ptime ${k === next.key ? 'next' : ''}">
+            <span class="ptime-name">${NAMES[k]}</span>
+            <span class="ptime-time">${fmt12(t[k])}</span>
+          </div>`).join('')}
+      </div>`;
+  }
+
+  // العدّاد يتحدث وحده ما دام تبويب الرئيسية ظاهراً
+  setInterval(() => { if (el('ptimesBar')) renderPTimes(); }, 30000);
 
   function renderHijri() {
     el('homeHijri').textContent = PT_TODAY ? PT_TODAY.hijri : '';
@@ -47,20 +83,17 @@ const Home = (() => {
     const timings = PT_TODAY ? PT_TODAY.timings : null;
     const done = Cards.completedCategoriesToday();
     const sug = Smart.suggest(nowMin, timings, done);
-    const next = Smart.nextPrayer(nowMin, timings);
-    const nextTxt = next ? `🕌 ${next.name} بعد ${next.minutes >= 60 ? Math.floor(next.minutes / 60) + ' س ' + (next.minutes % 60) + ' د' : next.minutes + ' دقيقة'}` : '';
+    // معلومة الأذان القادم صارت في شريط الأوقات (renderPTimes) — لا تكرار هنا
 
     if (!sug.catId) {
       el('suggestCard').innerHTML = `
-        <div class="suggest-done">✨ أتممت ورد يومك — تقبّل الله</div>
-        ${nextTxt ? `<div class="suggest-context">${nextTxt}</div>` : ''}`;
+        <div class="suggest-done">✨ أتممت ورد يومك — تقبّل الله</div>`;
       return;
     }
     const cat = AZKAR_DATA.categories.find(c => c.id === sug.catId);
     el('suggestCard').innerHTML = `
       <div class="suggest-label">${REASON_TEXT[sug.reason] || 'وردك القادم'}</div>
       <div class="suggest-title">${cat.icon} ${escapeHTML(cat.name)}</div>
-      ${nextTxt ? `<div class="suggest-context">${nextTxt}</div>` : ''}
       <button class="primary-btn suggest-btn" data-cat="${cat.id}">ابدأ الآن</button>`;
     el('suggestCard').querySelector('.suggest-btn')
       .addEventListener('click', e => Cards.open(e.target.dataset.cat));

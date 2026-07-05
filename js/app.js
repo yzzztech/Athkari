@@ -236,6 +236,7 @@ function renderHomeTab() {
         <div class="home-week" id="homeWeek"></div>
       </div>
       <div class="suggest-card" id="suggestCard"></div>
+      <div class="ptimes" id="ptimesBar"></div>
       <div class="home-grid" id="homeGrid"></div>
       <div class="home-location" id="homeLocation"></div>
     </div>

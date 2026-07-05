@@ -1548,3 +1548,21 @@ body {
   color: var(--text-tertiary);
 }
 
+
+/* ═══ شريط أوقات الأذان ═══ */
+.ptimes { margin-bottom: 18px; }
+.ptimes-countdown {
+  text-align: center; font-size: 13px;
+  color: var(--text-secondary); margin-bottom: 8px;
+}
+.ptimes-countdown strong { color: var(--primary); }
+.ptimes-row { display: flex; gap: 6px; }
+.ptime {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: var(--bg-card); border-radius: 12px; padding: 8px 2px;
+  box-shadow: var(--shadow);
+}
+.ptime-name { font-size: 11px; color: var(--text-secondary); }
+.ptime-time { font-size: 13px; font-weight: 600; color: var(--text); direction: ltr; }
+.ptime.next { background: var(--primary); }
+.ptime.next .ptime-name, .ptime.next .ptime-time { color: #fff; }
