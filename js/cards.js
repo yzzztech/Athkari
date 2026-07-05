@@ -27,10 +27,21 @@ const Cards = (() => {
     screen().classList.add('open');
     screen().setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
+    // زر رجوع النظام (Android) يقفل البطاقات بدل إغلاق التطبيق
+    if (!(history.state && history.state.athkari === 'cards')) {
+      history.pushState({ athkari: 'cards' }, '');
+    }
     render();
   }
 
+  // إغلاق من الواجهة (زر/Esc): عبر history حتى يبقى سجل الرجوع سليماً
   function close() {
+    if (history.state && history.state.athkari === 'cards') { history.back(); return; }
+    forceClose();
+  }
+
+  // الإغلاق الفعلي — يستدعيه popstate (زر النظام) أو close()
+  function forceClose() {
     screen().classList.remove('open');
     screen().setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
@@ -228,5 +239,5 @@ const Cards = (() => {
     });
   }
 
-  return { open, close, init, completedCategoriesToday };
+  return { open, close, forceClose, init, completedCategoriesToday };
 })();

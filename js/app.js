@@ -180,23 +180,47 @@ function navigateTo(tab) {
 }
 
 // ─── Sub-header back navigation ──────────
+let currentBackFn = null; // آخر دالة رجوع للعرض المفتوح — يستدعيها زر النظام (popstate)
+
 function showSubHeader(title, backFn) {
   const subHeader = document.getElementById('subHeader');
   subHeader.style.display = 'flex';
   document.getElementById('subHeaderTitle').textContent = title;
-  const backBtn = document.getElementById('backBtn');
-  backBtn.onclick = () => {
+  const doBack = () => {
     if (state.activeTab === 'quran') {
       state.quranView = 'list';
       renderQuranTab();
     }
     backFn();
   };
+  currentBackFn = doBack;
+  // زر رجوع النظام (Android) يرجع خطوة بدل إغلاق التطبيق
+  if (!(history.state && history.state.athkari === 'sub')) {
+    history.pushState({ athkari: 'sub' }, '');
+  }
+  const backBtn = document.getElementById('backBtn');
+  backBtn.onclick = () => {
+    if (history.state && history.state.athkari === 'sub') { history.back(); return; }
+    doBack();
+  };
 }
 
 function hideSubHeader() {
   document.getElementById('subHeader').style.display = 'none';
+  currentBackFn = null;
 }
+
+// معالج واحد لزر رجوع النظام: البطاقات أولاً ثم العروض الفرعية
+window.addEventListener('popstate', () => {
+  const cardsOpen = document.getElementById('cardsScreen').classList.contains('open');
+  if (cardsOpen) { Cards.forceClose(); return; }
+  const sh = document.getElementById('subHeader');
+  if (sh && sh.style.display !== 'none' && currentBackFn) {
+    const fn = currentBackFn;
+    currentBackFn = null;
+    fn();
+  }
+});
 
 // ═══════════════════════════════════════════
 //  HOME TAB (v3 — الشاشة الرئيسية الذكية)
@@ -564,11 +588,12 @@ async function toggleEerab(el, surah, ayah, wordNum) {
 
   try {
     const res = await fetch(`${SURAH_API}/word/irab/${surah}/${ayah}/${wordNum}`);
+    if (!res.ok) throw new Error('irab api ' + res.status); // الخادم يرجع 500 بـ JSON خطأ — لا نعرضه خاماً
     const data = await res.json();
-    const irabText = typeof data === 'string' ? data : (data.content || data.irab || JSON.stringify(data));
-    detail.textContent = irabText.replace(/[¥¬]/g, '').trim() || 'لا يوجد إعراب';
+    const irabText = typeof data === 'string' ? data : (data.content || data.irab || '');
+    detail.textContent = irabText.replace(/[¥¬]/g, '').trim() || 'لا يوجد إعراب لهذه الكلمة';
   } catch(e) {
-    detail.textContent = 'تعذّر تحميل الإعراب';
+    detail.textContent = 'خدمة الإعراب متوقفة مؤقتاً عند المزوّد — جرّب لاحقاً 🙏';
   }
 }
 

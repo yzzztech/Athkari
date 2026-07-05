@@ -1379,6 +1379,7 @@ body {
 .ghost-btn {
   background: none; border: none; opacity: .6; padding: 10px;
   cursor: pointer; font-family: inherit; font-size: 14px;
+  color: var(--text); /* أزرار بلا color ترث أسود المتصفح — غير مقروءة في الداكن */
 }
 
 /* ═══ الشاشة الرئيسية ═══ */
@@ -1414,6 +1415,7 @@ body {
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   font-family: inherit; font-size: 12px; cursor: pointer;
   box-shadow: 0 2px 8px rgba(0,0,0,.05);
+  color: var(--text); /* أزرار بلا color ترث أسود المتصفح — غير مقروءة في الداكن */
 }
 .grid-item.done { outline: 2px solid var(--primary); }
 .grid-icon { font-size: 24px; }

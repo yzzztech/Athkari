@@ -1,7 +1,7 @@
 /* أذكاري — Service Worker
    static: cache-first · APIs خارجية: network-first مع رجوع للكاش */
 
-const CACHE = 'athkari-v3.0.1'; // ⚠️ حدّث الرقم مع كل نشر يغيّر الأصول
+const CACHE = 'athkari-v3.0.2'; // ⚠️ حدّث الرقم مع كل نشر يغيّر الأصول
 
 const ASSETS = [
   './',
