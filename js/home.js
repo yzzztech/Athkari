@@ -16,21 +16,11 @@ const Home = (() => {
 
   function el(id) { return document.getElementById(id); }
 
-  function show() {
-    el('homeScreen').style.display = 'block';
-    document.querySelector('.tabs-wrapper').style.display = 'none';
-    el('azkarList').style.display = 'none';
-    el('progressSection').style.display = 'none';
-    render();
-  }
-
-  function hide() {
-    el('homeScreen').style.display = 'none';
-    document.querySelector('.tabs-wrapper').style.display = '';
-    el('azkarList').style.display = '';
-  }
+  // شريط التبويبات هو المتحكم: التبويب home يرسم الهيكل (renderHomeTab) ثم يستدعي render()
+  function show() { navigateTo('home'); }
 
   function render() {
+    if (!el('suggestCard')) return; // لسنا في تبويب الرئيسية الآن
     renderHijri();
     renderWeek();
     renderSuggestion();
@@ -93,7 +83,7 @@ const Home = (() => {
     el('homeGrid').querySelectorAll('.grid-item').forEach(btn => {
       btn.addEventListener('click', () => {
         if (btn.dataset.type === 'cards') Cards.open(btn.dataset.cat);
-        else { hide(); setActiveCategory(btn.dataset.cat); }
+        else navigateTo(btn.dataset.cat); // quran | prayer → تبويباتها
       });
     });
   }
@@ -139,10 +129,10 @@ const Home = (() => {
     if (typeof Notify !== 'undefined') Notify.schedule();
   }
 
-  return { show, hide, render, refreshTimes };
+  return { show, render, refreshTimes };
 })();
 
-// الرجوع من البطاقات → الرئيسية محدثة
+// الرجوع من البطاقات → تبويب الرئيسية محدثاً
 window.onCardsClosed = () => { Home.show(); updateStreakDisplay(); };
 
 // ─── التثبيت (Android: beforeinstallprompt) ───
