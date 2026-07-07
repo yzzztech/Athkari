@@ -214,13 +214,27 @@ const Cards = (() => {
         <p class="done-sub">تقبّل الله منك</p>
         ${streak > 0 ? `<div class="done-streak">🔥 سلسلتك: ${streak} ${streak === 1 ? 'يوم' : 'أيام'}</div>` : ''}
         ${nextCat ? `<button class="primary-btn" id="nextSuggestBtn">${nextCat.icon} التالي: ${escapeHTML(nextCat.name)}</button>` : ''}
+        <button class="ghost-btn" id="repeatBtn">🔁 إعادة ${escapeHTML(cat.name)}</button>
         <button class="ghost-btn" id="doneCloseBtn">إغلاق</button>
       </div>`;
     const nextBtn = document.getElementById('nextSuggestBtn');
     if (nextBtn) nextBtn.addEventListener('click', () => open(next.catId));
+    document.getElementById('repeatBtn').addEventListener('click', () => restart());
     document.getElementById('doneCloseBtn').addEventListener('click', close);
     if (navigator.vibrate) navigator.vibrate([30, 60, 30, 60, 80]);
     if (typeof Notify !== 'undefined') Notify.maybeAsk();
+  }
+
+  // إعادة القسم من أوله: تصفير عدّاداته ثم فتحه من البطاقة الأولى
+  function restart() {
+    const catId = cat.id;
+    cat.azkar.forEach(z => {
+      const key = keyFor(z);
+      delete state.completed[key];
+      delete state.counters[key];
+    });
+    saveState();
+    open(catId, cat.azkar[0].id);
   }
 
   // الفئات المكتملة (كل أذكارها منجزة) — لتغذية الاقتراح
