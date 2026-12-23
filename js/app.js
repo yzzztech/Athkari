@@ -8,6 +8,7 @@ const QURAN_POS_KEY = 'athkari_quran_pos';
 const QURAN_BOOKMARKS_KEY = 'athkari_quran_bookmarks';
 const QURAN_API = 'https://api.alquran.cloud/v1';
 const SURAH_API = 'https://dev.surahapp.com/api/v1';
+const EERAB_ENABLED = false; // خدمة الإعراب ترجع 500 لكل الكلمات — يُعاد التبويب حين تعود
 
 // ─── State ──────────────────────────────
 const state = {
@@ -397,10 +398,10 @@ function normalizeArabic(str) {
     .replace(/^سُورَةُ\s*/i, '')             // strip "سورة" prefix from API names
     .replace(/[ًٌٍَُِّْٰـۣۡۢۤۥۦ]/g, '')      // tashkeel + special Quran marks
     .replace(/[أإآٱ]/g, 'ا')                  // alef variants (including alef wasla)
-    .replace(/[ىئ]/g, 'ي')                    // yeh variants
+    .replace(/[ىئی]/g, 'ي')                   // yeh variants
     .replace(/ة/g, 'ه')                       // teh marbuta
     .replace(/ؤ/g, 'و')                       // waw with hamza
-    .replace(/[\u064B-\u065F\u0670\u06E1-\u06ED]/g, '') // full diacritic + Quranic marks
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u2060]/g, '') // full diacritic + Quranic marks
     .replace(/\s+/g, ' ')                     // collapse spaces
     .trim()
     .toLowerCase();
@@ -439,7 +440,7 @@ async function fetchQuran(path) {
 // المصدر يدمج البسملة في أول آية من كل سورة — نعرضها منفصلة، فنزيلها من نص الآية
 function ayahText(surahNum, ayah) {
   if (ayah.numberInSurah !== 1 || surahNum === 1 || surahNum === 9) return ayah.text;
-  const words = ayah.text.replace(/^\uFEFF/, '').split(' ');
+  const words = ayah.text.replace(/^\uFEFF/, '').trim().split(' ');
   return normalizeArabic(words.slice(0, 4).join(' ')) === 'بسم الله الرحمن الرحيم' && words.length > 4
     ? words.slice(4).join(' ') : ayah.text;
 }
@@ -473,7 +474,7 @@ async function openSurah(surahNum) {
       <div class="quran-tabs">
         <button class="quran-tab ${state.quranActiveTab === 'reading' ? 'active' : ''}" onclick="switchQuranTab(${surahNum},'reading')">📖 قراءة</button>
         <button class="quran-tab ${state.quranActiveTab === 'tafsir' ? 'active' : ''}" onclick="switchQuranTab(${surahNum},'tafsir')">📚 تفسير</button>
-        <button class="quran-tab ${state.quranActiveTab === 'eerab' ? 'active' : ''}" onclick="switchQuranTab(${surahNum},'eerab')">🔤 إعراب</button>
+        ${EERAB_ENABLED ? `<button class="quran-tab ${state.quranActiveTab === 'eerab' ? 'active' : ''}" onclick="switchQuranTab(${surahNum},'eerab')">🔤 إعراب</button>` : ''}
       </div>
       <div id="quranTabContent"></div>
     </div>
@@ -614,7 +615,7 @@ async function loadEerabTab(surahNum) {
 
     let html = '<div class="quran-ayahs">';
     for (const ayah of surah.ayahs) {
-      const words = ayahText(surahNum, ayah).split(' ');
+      const words = ayahText(surahNum, ayah).trim().split(' ');
       html += `<div class="quran-ayah" id="ayah-${surahNum}-${ayah.numberInSurah}">
         <div class="ayah-controls"><span class="ayah-number">${ayah.numberInSurah}</span></div>
         <div class="ayah-text">`;

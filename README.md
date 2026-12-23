@@ -23,6 +23,6 @@ GitHub Pages ينشر من فرع `main`. **عند تغيير أي ملف** ار
 
 - أوقات الصلاة: api.aladhan.com (أم القرى) — يُرسل إليها الموقع مقرّباً إلى نحو 1 كم.
 - المصحف والتفسير الميسر: api.alquran.cloud
-- تفسير ابن كثير والإعراب: dev.surahapp.com
+- تفسير ابن كثير: dev.surahapp.com (الإعراب معطّل بـ `EERAB_ENABLED` لتوقف الخدمة)
 
 الخطوط (Noto Naskh Arabic وIBM Plex Sans Arabic) برخصة SIL OFL 1.1.
