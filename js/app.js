@@ -29,6 +29,7 @@ let currentSurah = null;
 // ─── Init ────────────────────────────────
 function init() {
   loadState();
+  loadFontScale();
   StreakStore.load();
   resetDailyProgress();
   loadQuranBookmarks();
@@ -158,6 +159,50 @@ function toggleTheme() {
   saveState();
 }
 
+// ─── فئات الأذكار ─────────────────────────
+const CATEGORY_GROUPS = [
+  { title: 'الورد اليومي', ids: ['morning', 'evening', 'after_prayer', 'sleep', 'wakeup', 'tasbeeh'] },
+  { title: 'ذكر في كل وقت', ids: ['estighfar', 'salah_nabi'] },
+  { title: 'الصلاة والطهارة', ids: ['wudu', 'mosque'] },
+  { title: 'البيت والحياة اليومية', ids: ['home', 'eating', 'dressing', 'bathroom', 'sneeze', 'anger'] },
+  { title: 'أحوال ومناسبات', ids: ['travel', 'weather', 'sickness', 'graveyard'] },
+];
+
+function categoryTile(id) {
+  const c = AZKAR_DATA.categories.find(x => x.id === id);
+  const n = Cards.progress(c), total = c.azkar.length;
+  return `
+    <button class="grid-item ${n === total ? 'done' : ''}" data-cat="${c.id}">
+      <span class="grid-icon" aria-hidden="true">${c.icon}</span><span>${escapeHTML(c.name)}</span>
+      <span class="grid-sub">${n === total ? '✓ تم' : n ? `${n} من ${total}` : ''}</span>
+    </button>`;
+}
+
+function bindTiles(root) {
+  root.querySelectorAll('.grid-item').forEach(btn => {
+    btn.addEventListener('click', () => { haptic(); Cards.open(btn.dataset.cat); });
+  });
+}
+
+// ─── حجم الخط (للأذكار والمصحف) ───────────
+let fontScale = 1;
+function applyFontScale(v) {
+  fontScale = Math.min(1.6, Math.max(0.8, Math.round(v * 10) / 10));
+  document.documentElement.style.setProperty('--reading-scale', fontScale);
+  try { localStorage.setItem('athkari_font_scale', fontScale); } catch (e) {}
+}
+function loadFontScale() {
+  let v = NaN;
+  try { v = parseFloat(localStorage.getItem('athkari_font_scale')); } catch (e) {}
+  applyFontScale(v || 1);
+}
+function changeFont(step) { applyFontScale(fontScale + step * 0.1); }
+
+function countNoun(n, one, few, many) { // ٣–١٠ جمع، وما فوقها مفرد منصوب
+  const r = n % 100;
+  return `${n} ${r >= 3 && r <= 10 ? few : r > 10 ? many : one}`;
+}
+
 // ─── Navigation ──────────────────────────
 function navigateTo(tab) {
   state.activeTab = tab;
@@ -166,6 +211,7 @@ function navigateTo(tab) {
   // Update tab bar
   document.querySelectorAll('.tab-bar-item').forEach(item => {
     item.classList.toggle('active', item.dataset.tab === tab);
+    item.toggleAttribute('aria-current', item.dataset.tab === tab);
   });
 
   // Update header & sub-header
@@ -255,14 +301,16 @@ function renderHomeTab() {
   hideSubHeader();
   main.innerHTML = `
     <div class="home-screen">
-      <div class="home-header">
-        <div class="home-hijri" id="homeHijri"></div>
-        <div class="home-week" id="homeWeek"></div>
-      </div>
+      <div class="home-hijri" id="homeHijri"></div>
       <div class="suggest-card" id="suggestCard"></div>
       <div class="ptimes" id="ptimesBar"></div>
-      <div class="home-grid" id="homeGrid"></div>
       <div class="home-location" id="homeLocation"></div>
+      <h2 class="section-title">الورد اليومي</h2>
+      <div class="home-grid" id="homeGrid"></div>
+      <button class="ghost-btn home-all" onclick="navigateTo('azkar')">كل الأذكار ←</button>
+      <h2 class="section-title">أسبوعك</h2>
+      <div class="home-week" id="homeWeek"></div>
+      <div id="installCard"></div>
     </div>
   `;
   Home.render();
@@ -276,23 +324,10 @@ function renderHomeTab() {
 function renderAzkarTab() {
   const main = document.getElementById('mainContent');
   hideSubHeader();
-  const cats = AZKAR_DATA.categories.filter(c => c.azkar && c.azkar.length);
-  const done = Cards.completedCategoriesToday();
-
-  main.innerHTML = `
-    <div class="home-screen">
-      <div class="home-grid">
-        ${cats.map(c => `
-          <button class="grid-item ${done.has(c.id) ? 'done' : ''}" data-cat="${c.id}">
-            <span class="grid-icon">${c.icon}</span><span>${escapeHTML(c.name)}</span>
-            ${done.has(c.id) ? '<span class="grid-check">✓</span>' : ''}
-          </button>`).join('')}
-      </div>
-    </div>
-  `;
-  main.querySelectorAll('.grid-item').forEach(btn => {
-    btn.addEventListener('click', () => { haptic(); Cards.open(btn.dataset.cat); });
-  });
+  main.innerHTML = '<div class="home-screen">' + CATEGORY_GROUPS.map(g => `
+    <h2 class="section-title">${g.title}</h2>
+    <div class="home-grid">${g.ids.map(categoryTile).join('')}</div>`).join('') + '</div>';
+  bindTiles(main);
 }
 
 // ═══════════════════════════════════════════
@@ -317,9 +352,8 @@ async function renderQuranTab() {
       ${quranSurahs ? `
       <div class="quran-search">
         <div class="quran-search-wrap">
-          <span class="quran-search-icon">🔍</span>
-          <input type="text" class="quran-search-input" id="quranSearchInput"
-                 placeholder="ابحث عن سورة... (بدون تشكيل)"
+                    <input type="text" class="quran-search-input" id="quranSearchInput"
+                 placeholder="ابحث باسم السورة أو رقمها" aria-label="ابحث عن سورة"
                  autocomplete="off" value="${state.quranSearch || ''}">
           <button class="quran-search-clear ${state.quranSearch ? 'visible' : ''}" id="quranSearchClear">✕</button>
         </div>
@@ -329,12 +363,12 @@ async function renderQuranTab() {
         <div class="quran-nav-left">
           ${state.quranPos ? `
             <button class="quran-resume-btn" onclick="resumeQuran()">
-              📍 متابعة — ${getSurahName(state.quranPos.surah)} ${state.quranPos.ayah}
+              تابع القراءة: ${getSurahName(state.quranPos.surah)}، آية ${state.quranPos.ayah}
             </button>
           ` : ''}
         </div>
         <button class="quran-bookmarks-btn" onclick="showBookmarks()" title="الإشارات المرجعية">
-          📑 ${state.quranBookmarks.length || ''}
+          الإشارات${state.quranBookmarks.length ? ` (${state.quranBookmarks.length})` : ''}
         </button>
       </div>
       <div id="surahListContainer">
@@ -374,18 +408,17 @@ function renderSurahList(filter) {
   }
   const countText = filter ? `<div class="quran-result-count">${surahs.length} سورة</div>` : '';
   return `
-    <div class="surah-list-header"><h3>${filter ? 'نتائج البحث' : 'فهرس سور القرآن الكريم'}</h3></div>
     ${countText}
     <div class="surah-grid">
       ${surahs.length ? surahs.map(s => `
-        <div class="surah-card" onclick="openSurah(${s.number})">
+        <button class="surah-card" onclick="openSurah(${s.number})">
           <span class="surah-number">${s.number}</span>
           <div class="surah-info">
-            <span class="surah-name">${s.name}</span>
-            <span class="surah-meta">${s.englishName} · ${getSurahType(s.number)} · ${s.numberOfAyahs} آية</span>
+            <span class="surah-name">${getSurahName(s.number)}</span>
+            <span class="surah-meta">${getSurahType(s.number)} · ${countNoun(s.numberOfAyahs, 'آية', 'آيات', 'آية')}</span>
           </div>
-          <span class="surah-arrow" style="color:var(--text-tertiary);font-size:0.75rem">←</span>
-        </div>
+          <span class="surah-arrow" style="color:var(--text-tertiary);font-size:0.75rem" aria-hidden="true">←</span>
+        </button>
       `).join('') : '<div class="quran-empty">لا توجد نتائج</div>'}
     </div>
   `;
@@ -464,11 +497,11 @@ async function openSurah(surahNum) {
     <div class="quran-container">
       <div class="quran-reading-header">
         <div class="quran-surah-title">
-          <h2>${getSurahName(surahNum)} <span class="surah-type-badge">${getSurahType(surahNum)} · ${surah?.numberOfAyahs || ''} آية</span></h2>
+          <span class="surah-type-badge">${getSurahType(surahNum)}${surah ? ' · ' + countNoun(surah.numberOfAyahs, 'آية', 'آيات', 'آية') : ''}</span>
         </div>
         <div class="quran-font-controls">
-          <button class="quran-font-btn" onclick="quranFontSize(-1)">A−</button>
-          <button class="quran-font-btn" onclick="quranFontSize(1)">A+</button>
+          <button class="quran-font-btn" aria-label="تصغير الخط" onclick="changeFont(-1)">أ−</button>
+          <button class="quran-font-btn" aria-label="تكبير الخط" onclick="changeFont(1)">أ+</button>
         </div>
       </div>
       <div class="quran-tabs">
@@ -509,7 +542,7 @@ async function loadReadingTab(surahNum) {
 
     // Bismillah for all surahs except Al-Fatihah (where it IS ayah 1)
     if (surahNum !== 1 && surahNum !== 9) {
-      html += '<div class="bismillah">﷽</div>';
+      html += '<div class="bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>';
     }
 
     surah.ayahs.forEach(ayah => {
@@ -742,13 +775,6 @@ function tapAyah(e, surah, ayah) {
   showToast('📍 تم تحديد الموضع');
 }
 
-function quranFontSize(delta) {
-  const el = document.getElementById('quranAyahs');
-  if (!el) return;
-  const current = parseFloat(getComputedStyle(el).fontSize) || 22;
-  el.style.fontSize = (current + delta * 2) + 'px';
-}
-
 // ═══════════════════════════════════════════
 //  PRAYER TAB
 // ═══════════════════════════════════════════
@@ -763,10 +789,12 @@ function renderPrayerTab() {
   hideSubHeader();
   const cat = AZKAR_DATA.categories.find(c => c.id === 'prayer');
 
-  let html = `<div class="category-header"><h2>${cat?.icon || '🕌'} ${cat?.name || 'كيفية الصلاة'}</h2><p class="time-hint">${cat?.time || ''}</p></div>`;
+  let html = `<div class="category-header"><h2>${cat?.icon || '🕌'} ${cat?.name || 'كيفية الصلاة'}</h2><p class="time-hint">${cat?.time || ''}</p></div>
+    <div class="chips">${[['prSteps', 'الخطوات'], ['prFard', 'المفروضة'], ['prSunan', 'الرواتب'], ['prExtra', 'صلوات أخرى']]
+      .map(([id, t]) => `<button class="chip" onclick="document.getElementById('${id}').scrollIntoView()">${t}</button>`).join('')}</div>`;
 
   // Prayer steps
-  html += '<div class="prayer-steps">';
+  html += '<div class="prayer-steps" id="prSteps">';
   (AZKAR_DATA.prayerSteps || []).forEach(s => {
     html += `
       <div class="prayer-step">
@@ -785,16 +813,15 @@ function renderPrayerTab() {
   if (PI) {
     // Obligatory prayers
     if (PI.fard && PI.fard.prayers) {
-      html += `<div class="prayer-table-section"><h3>${PI.fard.title || 'الصلوات المفروضة'}</h3>`;
+      html += `<div class="prayer-table-section" id="prFard"><h3>${PI.fard.title || 'الصلوات المفروضة'}</h3>`;
       PI.fard.prayers.forEach(p => {
         html += `
-          <div class="prayer-card" onclick="this.classList.toggle('expanded')">
+          <div class="prayer-card">
             <div class="prayer-card-header">
-              <span class="prayer-card-name">🕌 ${p.name}</span>
+              <span class="prayer-card-name">${p.name}</span>
               <span class="prayer-card-count">${rakaatText(p.rakaat)}</span>
             </div>
             <div class="prayer-card-desc">${p.sunnah || ''} · ${p.time || ''}</div>
-            <div class="prayer-card-detail">${p.sunnah ? '<p>' + p.sunnah + '</p>' : ''}${p.time ? '<p>الوقت: ' + p.time + '</p>' : ''}</div>
           </div>`;
       });
       html += '</div>';
@@ -802,17 +829,16 @@ function renderPrayerTab() {
 
     // Sunnah prayers
     if (PI.sunan && PI.sunan.prayers) {
-      html += `<div class="prayer-table-section"><h3>${PI.sunan.title || 'السنن الرواتب'}</h3>`;
+      html += `<div class="prayer-table-section" id="prSunan"><h3>${PI.sunan.title || 'السنن الرواتب'}</h3>`;
       if (PI.sunan.desc) html += `<p style="padding:0 16px 8px;font-size:0.75rem;color:var(--text-tertiary)">${PI.sunan.desc}</p>`;
       PI.sunan.prayers.forEach(p => {
         html += `
-          <div class="prayer-card" onclick="this.classList.toggle('expanded')">
+          <div class="prayer-card">
             <div class="prayer-card-header">
-              <span class="prayer-card-name">☀️ ${p.name}</span>
+              <span class="prayer-card-name">${p.name}</span>
               <span class="prayer-card-count">${rakaatText(p.rakaat)}</span>
             </div>
             <div class="prayer-card-desc">${p.note || ''}</div>
-            <div class="prayer-card-detail">${p.note || ''}</div>
           </div>`;
       });
       html += '</div>';
@@ -822,21 +848,21 @@ function renderPrayerTab() {
     const extraKeys = ['witr','duha','tahajjud','tarawih','istikhara','tawbah','hajah','tasabeeh','eid','kusoof','istisqa','janaza','tahiyat_masjid','wudu','jumuah','khawf','musafir','jam','mareed','awwabeen','qadha'];
     const extraPrayers = extraKeys.map(k => PI[k]).filter(Boolean);
     if (extraPrayers.length) {
-      html += '<div class="prayer-table-section"><h3>صلوات إضافية</h3>';
+      html += '<div class="prayer-table-section" id="prExtra"><h3>صلوات أخرى — اضغط للتفاصيل</h3>';
       extraPrayers.forEach(p => {
         const detailParts = [];
         if (p.note) detailParts.push('<p>' + p.note + '</p>');
         if (p.zikr) detailParts.push('<p><strong>الذكر/الدعاء:</strong><br>' + renderMD(p.zikr) + '</p>');
         if (p.fadl) detailParts.push('<p><strong>الفضل:</strong> ' + p.fadl + '</p>');
         html += `
-          <div class="prayer-card" onclick="this.classList.toggle('expanded')">
+          <button class="prayer-card expandable" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.classList.toggle('expanded'))">
             <div class="prayer-card-header">
-              <span class="prayer-card-name">🕌 ${p.title || p.name || ''}</span>
+              <span class="prayer-card-name">${p.title || p.name || ''}</span>
               <span class="prayer-card-count">${rakaatText(p.rakaat)}</span>
             </div>
             <div class="prayer-card-desc">${p.desc || ''}</div>
             <div class="prayer-card-detail">${detailParts.join('')}</div>
-          </div>`;
+          </button>`;
       });
       html += '</div>';
     }
@@ -859,53 +885,65 @@ function renderMoreTab() {
   const main = document.getElementById('mainContent');
   hideSubHeader();
 
+  const loc = PrayerTimes.getLocation();
+  const row = (title, value, action) => `
+        <button class="grouped-item" onclick="${action}">
+          <span class="grouped-item-title">${title}</span>
+          <span class="settings-value">${value}</span>
+        </button>`;
+
   main.innerHTML = `
     <div class="grouped-section">
-      <div class="grouped-header">المظهر</div>
+      <div class="grouped-header">القراءة والمظهر</div>
       <div class="grouped-list">
-        <div class="grouped-item" onclick="toggleTheme();renderMoreTab();haptic()">
-          <span class="grouped-item-title">${state.theme === 'dark' ? '🌙' : '☀️'} الوضع ${state.theme === 'dark' ? 'الليلي' : 'النهاري'}</span>
-          <span class="settings-value">اضغط للتغيير</span>
+        ${row('المظهر', state.theme === 'dark' ? 'داكن' : 'فاتح', 'toggleTheme();renderMoreTab();haptic()')}
+        <div class="grouped-item">
+          <span class="grouped-item-title">حجم خط الأذكار والمصحف</span>
+          <span class="font-stepper">
+            <button class="quran-font-btn" aria-label="تصغير الخط" onclick="changeFont(-1);renderMoreTab()">أ−</button>
+            <span class="settings-value">${Math.round(fontScale * 100)}%</span>
+            <button class="quran-font-btn" aria-label="تكبير الخط" onclick="changeFont(1);renderMoreTab()">أ+</button>
+          </span>
         </div>
+        <div class="font-preview">سُبْحَانَ اللَّهِ وَبِحَمْدِهِ</div>
       </div>
     </div>
 
-    ${Notify.supported() ? `
     <div class="grouped-section">
-      <div class="grouped-header">التذكيرات</div>
+      <div class="grouped-header">الصلاة والتذكير</div>
       <div class="grouped-list">
-        <div class="grouped-item" onclick="toggleReminders()">
-          <span class="grouped-item-title">🔔 تذكير الصباح والمساء</span>
-          <span class="settings-value">${Notify.isOn() ? 'مفعّل' : 'متوقف'}</span>
-        </div>
+        ${row('الموقع', loc ? escapeHTML(loc.label || 'محدد') : 'غير محدد', "navigateTo('home');Home.askCity()")}
+        ${Notify.supported() ? row('تذكير الصباح والمساء', Notify.isOn() ? 'مفعّل' : 'متوقف', 'toggleReminders()') : ''}
       </div>
-      <div class="grouped-header">تصل التذكيرات ما دام التطبيق مفتوحاً، وتحتاج تحديد موقعك</div>
-    </div>` : ''}
+      ${Notify.supported() ? '<p class="grouped-note">يصل التذكير ما دام التطبيق مفتوحاً، ويحتاج تحديد الموقع.</p>' : ''}
+    </div>
 
     <div class="grouped-section">
       <div class="grouped-header">المصحف</div>
       <div class="grouped-list">
-        <div class="grouped-item" onclick="navigateTo('quran');state.quranView='bookmarks';showBookmarks()">
-          <span class="grouped-item-title">📑 الإشارات المرجعية</span>
-          <span class="settings-value">${state.quranBookmarks.length} إشارة</span>
-        </div>
-        <div class="grouped-item" onclick="navigateTo('quran');resumeQuran()">
-          <span class="grouped-item-title">📍 آخر موضع قراءة</span>
-          <span class="settings-value">${state.quranPos ? getSurahName(state.quranPos.surah) + ' ' + state.quranPos.ayah : '—'}</span>
-        </div>
+        ${row('الإشارات المرجعية', state.quranBookmarks.length || 'لا يوجد', "navigateTo('quran');showBookmarks()")}
+        ${state.quranPos ? row('آخر موضع قراءة', `${getSurahName(state.quranPos.surah)}، آية ${state.quranPos.ayah}`, "navigateTo('quran');resumeQuran()") : ''}
       </div>
     </div>
 
     <div class="grouped-section">
       <div class="grouped-header">عن التطبيق</div>
       <div class="grouped-list">
+        ${row('شارك أذكاري', '', 'shareApp()')}
         <div class="grouped-item">
-          <span class="grouped-item-title">📿 أذكاري v3.1</span>
-          <span class="grouped-item-subtitle">تطبيق أذكار يومية ومصحف ودليل الصلاة</span>
+          <span class="grouped-item-title">أذكاري 3.2</span>
+          <span class="settings-value">مجاني وبلا إعلانات</span>
         </div>
       </div>
+      <p class="grouped-note">الأذكار من حصن المسلم. تقدّمك وإشاراتك محفوظة على هذا الجهاز فقط.</p>
     </div>
   `;
+}
+
+async function shareApp() {
+  const url = location.origin + location.pathname;
+  if (navigator.share) { try { await navigator.share({ title: 'أذكاري', url }); } catch (e) {} return; }
+  try { await navigator.clipboard.writeText(url); showToast('نُسخ الرابط'); } catch (e) { showToast(url); }
 }
 
 // ═══════════════════════════════════════════
@@ -942,7 +980,7 @@ function showToast(msg) {
   toast.textContent = msg;
   toast.classList.add('show');
   clearTimeout(toast._timeout);
-  toast._timeout = setTimeout(() => toast.classList.remove('show'), 2000);
+  toast._timeout = setTimeout(() => toast.classList.remove('show'), 2500);
 }
 
 // ═══════════════════════════════════════════
@@ -1031,14 +1069,15 @@ function setupSearch() {
     }
 
     results.innerHTML = matches.map(m => `
-      <div class="search-result-item" onclick="navigateToSearchResult('${m.catId}', ${m.id})">
+      <button class="search-result-item" onclick="navigateToSearchResult('${m.catId}', ${m.id})">
         <div class="sr-text">${highlightText(truncateText(m.text, 80), query)}</div>
         <div class="sr-cat">${m.catIcon} ${escapeHTML(m.catName)} — ${escapeHTML(m.source)}</div>
-      </div>
+      </button>
     `).join('');
   }
 
   document.getElementById('searchBtn').addEventListener('click', openSearch);
+  document.getElementById('searchCloseBtn').addEventListener('click', closeSearch);
   input.addEventListener('input', e => doSearch(e.target.value));
   overlay.addEventListener('click', e => {
     if (e.target === overlay) closeSearch();
@@ -1132,17 +1171,17 @@ function setupEventListeners() {
     // شاشة البطاقات أو البحث مفتوحة → السحب لهما، لا للتبويبات
     if (document.getElementById('cardsScreen')?.classList.contains('open')) return;
     if (document.getElementById('searchOverlay')?.classList.contains('active')) return;
+    if (document.getElementById('subHeader').style.display !== 'none') return; // داخل سورة: لا نُخرج القارئ بسحبة
     const dx = e.changedTouches[0].clientX - touchStartX;
     const dy = e.changedTouches[0].clientY - touchStartY;
     // Only swipe if horizontal movement > vertical
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
       const tabs = ['home', 'azkar', 'quran', 'prayer', 'more'];
       const currentIdx = tabs.indexOf(state.activeTab);
-      if (dx < -40 && currentIdx < tabs.length - 1) {
-        // Swipe left (RTL: next tab)
+      // الواجهة RTL: التبويب التالي على اليسار، فيُكشف بالسحب يميناً
+      if (dx > 0 && currentIdx < tabs.length - 1) {
         navigateTo(tabs[currentIdx + 1]);
-      } else if (dx > 40 && currentIdx > 0) {
-        // Swipe right (RTL: previous tab)
+      } else if (dx < 0 && currentIdx > 0) {
         navigateTo(tabs[currentIdx - 1]);
       }
     }

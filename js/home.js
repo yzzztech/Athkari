@@ -29,6 +29,7 @@ const Home = (() => {
     renderPTimes();
     renderGrid();
     renderLocation();
+    renderInstall();
   }
 
   // "4:12 ص" من دقائق منتصف الليل
@@ -76,11 +77,15 @@ const Home = (() => {
   }
 
   function renderWeek() {
-    const days = ['أحد', 'إثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت'];
+    const days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+    const mark = { complete: '✓', partial: '½', none: '' };
+    const label = { complete: 'اكتمل الصباح والمساء', partial: 'اكتمل أحدهما', none: 'لم يكتمل' };
+    const today = StreakStore.todayStr();
     el('homeWeek').innerHTML = StreakStore.week().map(d => {
       const [y, m, dd] = d.date.split('-').map(Number);
       const dayName = days[new Date(y, m - 1, dd).getDay()];
-      return `<div class="week-dot ${d.status}" title="${d.date}"><span>${dayName}</span></div>`;
+      return `<div class="week-day ${d.date === today ? 'today' : ''}" role="img" aria-label="${dayName}: ${label[d.status]}">
+        <span class="week-dot ${d.status}">${mark[d.status]}</span><span>${dayName}</span></div>`;
     }).join('');
   }
 
@@ -98,34 +103,20 @@ const Home = (() => {
       return;
     }
     const cat = AZKAR_DATA.categories.find(c => c.id === sug.catId);
+    const prog = Cards.progress(cat);
     el('suggestCard').innerHTML = `
       <div class="suggest-label">${REASON_TEXT[sug.reason] || 'وردك القادم'}</div>
       <div class="suggest-title">${cat.icon} ${escapeHTML(cat.name)}</div>
-      <button class="primary-btn suggest-btn" data-cat="${cat.id}">ابدأ الآن</button>`;
+      ${prog ? `<div class="suggest-label">أنجزت ${prog} من ${cat.azkar.length}</div>` : ''}
+      <button class="primary-btn suggest-btn" data-cat="${cat.id}">${prog ? 'تابع' : 'ابدأ الآن'}</button>`;
     el('suggestCard').querySelector('.suggest-btn')
       .addEventListener('click', e => Cards.open(e.target.dataset.cat));
   }
 
+  // الرئيسية للورد اليومي فقط — بقية الفئات في تبويب «الأذكار»
   function renderGrid() {
-    const azkarCats = AZKAR_DATA.categories.filter(c => c.azkar && c.azkar.length);
-    const done = Cards.completedCategoriesToday();
-    let html = azkarCats.map(c => `
-      <button class="grid-item ${done.has(c.id) ? 'done' : ''}" data-cat="${c.id}" data-type="cards">
-        <span class="grid-icon">${c.icon}</span><span>${escapeHTML(c.name)}</span>
-        ${done.has(c.id) ? '<span class="grid-check">✓</span>' : ''}
-      </button>`).join('');
-    html += `
-      <button class="grid-item" data-cat="quran" data-type="browse">
-        <span class="grid-icon">📖</span><span>المصحف</span></button>
-      <button class="grid-item" data-cat="prayer" data-type="browse">
-        <span class="grid-icon">🧎</span><span>دليل الصلاة</span></button>`;
-    el('homeGrid').innerHTML = html;
-    el('homeGrid').querySelectorAll('.grid-item').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (btn.dataset.type === 'cards') Cards.open(btn.dataset.cat);
-        else navigateTo(btn.dataset.cat); // quran | prayer → تبويباتها
-      });
-    });
+    el('homeGrid').innerHTML = CATEGORY_GROUPS[0].ids.map(categoryTile).join('');
+    bindTiles(el('homeGrid'));
   }
 
   function renderLocation() {
@@ -135,10 +126,11 @@ const Home = (() => {
       el('homeLocation').querySelector('#changeLocBtn').addEventListener('click', askCity);
     } else {
       el('homeLocation').innerHTML = `
-        <div class="loc-prompt">
-          <p>لعرض أوقات الصلاة والاقتراح الذكي نحتاج موقعك التقريبي</p>
-          <button class="primary-btn" id="useGeoBtn">📍 استخدم موقعي</button>
-          <button class="ghost-btn" id="pickCityBtn">أو اختر مدينة</button>
+        <div class="info-card">
+          <strong>أوقات الصلاة في مدينتك</strong>
+          <p>نحتاج موقعك التقريبي لعرضها واقتراح الذكر المناسب لوقته</p>
+          <button class="primary-btn" id="useGeoBtn">استخدم موقعي</button>
+          <button class="ghost-btn" id="pickCityBtn">اختر مدينة</button>
         </div>`;
       el('homeLocation').querySelector('#useGeoBtn').addEventListener('click', async () => {
         const loc = await PrayerTimes.requestGeolocation();
@@ -171,41 +163,46 @@ const Home = (() => {
     if (typeof Notify !== 'undefined') Notify.schedule();
   }
 
-  return { show, render, refreshTimes };
+  return { show, render, refreshTimes, askCity };
 })();
 
 // الرجوع من البطاقات → تبويب الرئيسية محدثاً
 window.onCardsClosed = () => { Home.show(); updateStreakDisplay(); };
 
-// ─── التثبيت (Android: beforeinstallprompt) ───
+// ─── التثبيت ───
+// بطاقة في الرئيسية تبقى حتى يثبّت المستخدم أو يخفيها (Android: زر مباشر، iOS: إرشاد)
 window.deferredInstallPrompt = null;
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
   window.deferredInstallPrompt = e;
-  const locEl = document.getElementById('homeLocation');
-  if (!locEl || document.getElementById('installBtn')) return;
-  const btn = document.createElement('button');
-  btn.id = 'installBtn';
-  btn.className = 'primary-btn';
-  btn.style.marginTop = '10px';
-  btn.textContent = '⬇️ ثبّت التطبيق';
-  btn.addEventListener('click', async () => {
+  renderInstall();
+});
+window.addEventListener('appinstalled', () => { window.deferredInstallPrompt = null; renderInstall(); });
+
+function renderInstall() {
+  const box = document.getElementById('installCard');
+  if (!box) return;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  let hidden = false;
+  try { hidden = localStorage.getItem('athkari_install_hidden') === '1'; } catch (e) {}
+  if (standalone || hidden || !(isIOS || window.deferredInstallPrompt)) { box.innerHTML = ''; return; }
+  box.innerHTML = `
+    <div class="info-card">
+      <strong>ثبّت أذكاري على جهازك</strong>
+      <p>${window.deferredInstallPrompt ? 'يفتح كتطبيق ويعمل بدون إنترنت.' : 'اضغط زر المشاركة في المتصفح ثم «إضافة إلى الشاشة الرئيسية».'}</p>
+      ${window.deferredInstallPrompt ? '<button class="primary-btn" id="installBtn">تثبيت</button>' : ''}
+      <button class="ghost-btn" id="installHideBtn">إخفاء</button>
+    </div>`;
+  const btn = document.getElementById('installBtn');
+  if (btn) btn.addEventListener('click', async () => {
     window.deferredInstallPrompt.prompt();
     await window.deferredInstallPrompt.userChoice;
     window.deferredInstallPrompt = null;
-    btn.remove();
+    renderInstall();
   });
-  locEl.after(btn);
-});
-
-// ─── تلميح iOS: أضف للشاشة الرئيسية (مرة واحدة) ───
-(() => {
-  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  let shown = false;
-  try { shown = localStorage.getItem('athkari_ios_hint') === '1'; } catch (e) {}
-  if (isIOS && !standalone && !shown) {
-    try { localStorage.setItem('athkari_ios_hint', '1'); } catch (e) {}
-    setTimeout(() => showToast('💡 ثبّت أذكاري: زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»'), 3000);
-  }
-})();
+  document.getElementById('installHideBtn').addEventListener('click', () => {
+    try { localStorage.setItem('athkari_install_hidden', '1'); } catch (e) {}
+    box.innerHTML = '';
+  });
+}

@@ -14,6 +14,21 @@ const Cards = (() => {
   const stack = () => document.getElementById('cardsStack');
   const keyFor = z => `${cat.id}-${z.id}`;
 
+  // عدد المنجز من فئة — لعرض «٦ من ١٩» والمتابعة من حيث توقف
+  function progress(c) {
+    return c.azkar.filter(z => state.completed[`${c.id}-${z.id}`]).length;
+  }
+
+  async function share(z) {
+    const text = `${z.text}\n\n${z.source}`;
+    if (navigator.share) {
+      try { await navigator.share({ text }); } catch (e) {} // إلغاء المستخدم ليس خطأ
+      return;
+    }
+    try { await navigator.clipboard.writeText(text); showToast('نُسخ الذكر'); }
+    catch (e) { showToast('تعذّر النسخ'); }
+  }
+
   function open(catId, zikrId) {
     cat = AZKAR_DATA.categories.find(c => c.id === catId);
     if (!cat || !cat.azkar || !cat.azkar.length) return;
@@ -65,6 +80,10 @@ const Cards = (() => {
     if (top) top.addEventListener('pointerdown', onDown);
   }
 
+  function countHTML(current, target) {
+    return `<b>${current}</b><small>من ${target}</small>`;
+  }
+
   function buildCard(z, depth) {
     const el = document.createElement('article');
     el.className = 'zcard' + (depth ? ' zcard-back' : '');
@@ -72,9 +91,11 @@ const Cards = (() => {
     const current = state.counters[keyFor(z)] || 0;
     el.innerHTML = `
       <div class="zcard-body">
+        ${z.when ? `<div class="zcard-when">${escapeHTML(z.when)}</div>` : ''}
         <div class="zcard-text">${renderMD(z.text)}</div>
         ${z.source ? `<div class="zcard-source">${escapeHTML(z.source)}</div>` : ''}
-        ${z.fadl ? `<details class="zcard-fadl"><summary>الفضل</summary><p>${renderMD(z.fadl)}</p></details>` : ''}
+        ${z.fadl ? `<details class="zcard-fadl"><summary>الفضل</summary>${renderMD(z.fadl)}</details>` : ''}
+        <button class="link-btn zcard-share">مشاركة الذكر</button>
       </div>
       <div class="zcard-counter" aria-live="polite">
         <svg viewBox="0 0 64 64" class="zcard-ring" aria-hidden="true">
@@ -82,8 +103,9 @@ const Cards = (() => {
           <circle cx="32" cy="32" r="26" class="ring-fill"
                   style="stroke-dasharray: ${CIRC}; stroke-dashoffset: ${ringOffset(current, z.count)}"/>
         </svg>
-        <span class="zcard-count">${current}/${z.count}</span>
+        <span class="zcard-count">${countHTML(current, z.count)}</span>
       </div>`;
+    el.querySelector('.zcard-share').addEventListener('click', () => share(z));
     return el;
   }
 
@@ -91,14 +113,21 @@ const Cards = (() => {
     const total = cat.azkar.length;
     const done = Math.min(idx, total);
     document.getElementById('cardsProgressFill').style.width = (done / total * 100) + '%';
-    document.getElementById('cardsProgressText').textContent = `${done}/${total}`;
+    document.getElementById('cardsProgressText').textContent = `${Math.min(done + 1, total)} من ${total}`;
+    document.getElementById('cardsTitle').textContent = cat.name;
   }
 
   // ─── السحب واللمس ─────────────────────
+  function capture(el, e) {
+    try { el.setPointerCapture(e.pointerId); } catch (err) {} // أحداث اصطناعية/حواف أجهزة
+  }
+
   function onDown(e) {
     const el = e.currentTarget;
-    drag = { el, startX: e.clientX, dx: 0, t: Date.now(), moved: false, pid: e.pointerId };
-    try { el.setPointerCapture(e.pointerId); } catch (err) {} // أحداث اصطناعية/حواف أجهزة
+    drag = { el, startX: e.clientX, dx: 0, t: Date.now(), moved: false,
+      onControl: !!e.target.closest('.zcard-fadl, .zcard-share') };
+    // على الأزرار و«الفضل» لا نلتقط المؤشر إلا إذا صار سحباً — الالتقاط المبكر يسرق نقرتها
+    if (!drag.onControl) capture(el, e);
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', onUp);
     el.addEventListener('pointercancel', onUp);
@@ -108,13 +137,13 @@ const Cards = (() => {
   function onMove(e) {
     if (!drag) return;
     drag.dx = e.clientX - drag.startX;
-    if (Math.abs(drag.dx) > 10) drag.moved = true;
+    if (!drag.moved && Math.abs(drag.dx) > 10) { drag.moved = true; capture(drag.el, e); }
     drag.el.style.transform = `translateX(${drag.dx}px) rotate(${drag.dx / 25}deg)`;
   }
 
   function onUp(e) {
     if (!drag) return;
-    const { el, dx, t, moved } = drag;
+    const { el, dx, t, moved, onControl } = drag;
     el.removeEventListener('pointermove', onMove);
     el.removeEventListener('pointerup', onUp);
     el.removeEventListener('pointercancel', onUp);
@@ -124,23 +153,16 @@ const Cards = (() => {
       el.style.transform = '';
       return;
     }
-    const target = e.target;
     const w = window.innerWidth;
     const velocity = Math.abs(dx) / Math.max(Date.now() - t, 1);
-    if (!moved && Date.now() - t < 400) return tap(el, target);
+    if (!moved && !onControl && Date.now() - t < 400) return tap(el);
     if (dx > w * 0.3 || (dx > 40 && velocity > 0.6)) return flyOut(el);   // يمين (فيزيائي) = التالي
     if (dx < -w * 0.3 || (dx < -40 && velocity > 0.6)) return goBack(el); // يسار = السابق
     el.style.transition = 'transform .25s ease';
     el.style.transform = '';
   }
 
-  function tap(el, target) {
-    // الضغط على "الفضل" أو رابط داخلي لا يُحسب تسبيحة
-    if (target && target.closest('.zcard-fadl')) {
-      el.style.transition = 'transform .25s ease';
-      el.style.transform = '';
-      return;
-    }
+  function tap(el) {
     const z = cat.azkar[idx];
     const key = keyFor(z);
     if (state.completed[key]) return flyOut(el); // مكتملة أصلاً → التالي
@@ -151,7 +173,7 @@ const Cards = (() => {
     void el.offsetWidth; // إعادة تشغيل الأنيميشن
     el.classList.add('zcard-pulse');
     el.querySelector('.ring-fill').style.strokeDashoffset = ringOffset(current, z.count);
-    el.querySelector('.zcard-count').textContent = `${current}/${z.count}`;
+    el.querySelector('.zcard-count').innerHTML = countHTML(current, z.count);
     if (current >= z.count) {
       state.completed[key] = true;
       if (navigator.vibrate) navigator.vibrate([20, 50, 20]);
@@ -267,5 +289,5 @@ const Cards = (() => {
     });
   }
 
-  return { open, close, forceClose, init, completedCategoriesToday };
+  return { open, close, progress, forceClose, init, completedCategoriesToday };
 })();

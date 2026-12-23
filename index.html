@@ -47,7 +47,7 @@
     <!-- ─── Sub Header (for back navigation) ─── -->
     <div class="sub-header" id="subHeader" style="display:none">
       <button class="back-btn" id="backBtn" aria-label="رجوع">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
       </button>
       <span class="sub-header-title" id="subHeaderTitle"></span>
       <span class="sub-header-spacer"></span>
@@ -92,7 +92,7 @@
       <div class="search-input-wrap">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
         <input type="text" id="searchInput" placeholder="ابحث عن ذكر أو دعاء..." autocomplete="off">
-        <kbd>ESC</kbd>
+        <button class="link-btn" id="searchCloseBtn">إلغاء</button>
       </div>
       <div class="search-results" id="searchResults"></div>
     </div>
@@ -102,13 +102,14 @@
   <div class="cards-screen" id="cardsScreen" aria-hidden="true">
     <header class="cards-top">
       <button class="back-btn" id="cardsCloseBtn" aria-label="رجوع">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
       </button>
       <div class="cards-progress"><div class="cards-progress-fill" id="cardsProgressFill"></div></div>
       <span class="cards-progress-text" id="cardsProgressText"></span>
     </header>
+    <h2 class="cards-title" id="cardsTitle"></h2>
     <div class="cards-stack" id="cardsStack"></div>
-    <p class="cards-hint">اضغط البطاقة للتسبيح · اسحب يميناً للتالي · يساراً لتصحيح السابق</p>
+    <p class="cards-hint">اضغط للعدّ · اسحب يميناً للتالي ويساراً للسابق</p>
   </div>
 
   <!-- ═══ Toast ═══ -->
