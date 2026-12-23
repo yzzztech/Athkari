@@ -1,7 +1,7 @@
 /* أذكاري — Service Worker
    static: cache-first · APIs خارجية: network-first مع رجوع للكاش */
 
-const CACHE = 'athkari-v3.2.0'; // ⚠️ حدّث الرقم مع كل نشر يغيّر الأصول
+const CACHE = 'athkari-v3.2.1'; // ⚠️ حدّث الرقم مع كل نشر يغيّر الأصول
 
 const API_CACHE = 'athkari-api'; // ثابت الاسم: ما فتحه المستخدم من المصحف يبقى بعد التحديثات
 
