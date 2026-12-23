@@ -13,7 +13,7 @@ npm test
 
 ## النشر
 
-الموقع على https://athkari.org — GitHub Pages ينشر من فرع `main`، والدومين مضبوط بملف `CNAME` وسجلات DNS في Cloudflare (DNS only). **عند تغيير أي ملف** ارفع رقم `CACHE` في `sw.js`، وإلا بقي المستخدمون على النسخة القديمة.
+الموقع على https://athkari.org — مستضاف على Cloudflare Pages (مشروع `athkari`)، وكل دفعة إلى `main` تُبنى بـ `npm run build` وتُنشر تلقائيًا. أي ملف جديد في جذر المشروع يُضاف إلى أمر `build` في `package.json`. **عند تغيير أي ملف** ارفع رقم `CACHE` في `sw.js`، وإلا بقي المستخدمون على النسخة القديمة.
 
 ## المحتوى
 
