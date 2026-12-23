@@ -24,6 +24,20 @@ const Notify = (() => {
     if (p.enabled) schedule();
   }
 
+  const supported = () => 'Notification' in window && 'serviceWorker' in navigator;
+  const isOn = () => supported() && prefs().enabled && Notification.permission === 'granted';
+
+  // زر الإعدادات: تشغيل/إيقاف
+  async function toggle() {
+    if (!supported()) return false;
+    const p = prefs();
+    p.asked = true;
+    p.enabled = isOn() ? false : (await Notification.requestPermission()) === 'granted';
+    save(p);
+    schedule();
+    return p.enabled;
+  }
+
   function schedule() {
     timers.forEach(clearTimeout);
     timers = [];
@@ -56,5 +70,5 @@ const Notify = (() => {
     });
   }
 
-  return { maybeAsk, schedule };
+  return { maybeAsk, schedule, supported, isOn, toggle };
 })();

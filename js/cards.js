@@ -212,7 +212,7 @@ const Cards = (() => {
         <div class="done-icon">✨</div>
         <h2>أتممت ${escapeHTML(cat.name)}</h2>
         <p class="done-sub">تقبّل الله منك</p>
-        ${streak > 0 ? `<div class="done-streak">🔥 سلسلتك: ${streak} ${streak === 1 ? 'يوم' : 'أيام'}</div>` : ''}
+        ${streak > 0 ? `<div class="done-streak">🔥 سلسلتك: ${streak} ${dayWord(streak)}</div>` : ''}
         ${nextCat ? `<button class="primary-btn" id="nextSuggestBtn">${nextCat.icon} التالي: ${escapeHTML(nextCat.name)}</button>` : ''}
         <button class="ghost-btn" id="repeatBtn">🔁 إعادة ${escapeHTML(cat.name)}</button>
         <button class="ghost-btn" id="doneCloseBtn">إغلاق</button>
@@ -246,10 +246,24 @@ const Cards = (() => {
     return done;
   }
 
+  // تمييز العدد: يوم · يومان · ٣-١٠ أيام · ١١+ يوماً
+  function dayWord(n) {
+    const r = n % 100;
+    return n === 1 ? 'يوم' : n === 2 ? 'يومان' : (r >= 3 && r <= 10) ? 'أيام' : r >= 11 ? 'يوماً' : 'يوم';
+  }
+
   function init() {
     document.getElementById('cardsCloseBtn').addEventListener('click', close);
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && screen().classList.contains('open')) close();
+      if (!screen().classList.contains('open')) return;
+      if (e.key === 'Escape') return close();
+      // لوحة المفاتيح: مسافة/إدخال = تسبيحة · الأسهم = التالي/السابق
+      if (e.target.closest && e.target.closest('button, summary, input')) return;
+      const top = stack().querySelector('.zcard:not(.zcard-back):not(.zcard-done)');
+      if (!top || top.style.opacity === '0' || e.repeat) return;
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); tap(top); }
+      else if (e.key === 'ArrowRight') flyOut(top);
+      else if (e.key === 'ArrowLeft') goBack(top);
     });
   }
 

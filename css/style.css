@@ -8,8 +8,8 @@
   --bg-hover: #e5e5ea;
   --bg-grouped: #f2f2f7;
   --text: #1c1c1e;
-  --text-secondary: #8e8e93;
-  --text-tertiary: #aeaeb2;
+  --text-secondary: #636368;
+  --text-tertiary: #6e6e73;
   --primary: #0D9488;
   --primary-light: #ccfbf1;
   --primary-dark: #0f766e;
@@ -46,7 +46,7 @@
   --bg-grouped: #000000;
   --text: #f5f5f7;
   --text-secondary: #98989d;
-  --text-tertiary: #636366;
+  --text-tertiary: #8e8e93;
   --primary-light: #0d3b38;
   --border: #38383a;
   --border-light: #2c2c2e;
@@ -82,8 +82,8 @@ body {
 .app-shell {
   display: flex;
   flex-direction: column;
-  height: 100dvh;
   height: 100vh;
+  height: 100dvh; /* الأخير يغلب: يراعي شريط المتصفح في الجوال */
   max-width: 480px;
   margin: 0 auto;
   position: relative;
@@ -1566,3 +1566,12 @@ body {
 .ptime-time { font-size: 13px; font-weight: 600; color: var(--text); direction: ltr; }
 .ptime.next { background: var(--primary); }
 .ptime.next .ptime-name, .ptime.next .ptime-time { color: #fff; }
+
+/* ═══ إتاحة الوصول ═══ */
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+.search-input-wrap input { min-width: 0; }
+@media (hover: none) { .search-input-wrap kbd { display: none; } }

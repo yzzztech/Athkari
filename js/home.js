@@ -6,6 +6,8 @@
 let PT_TODAY = null; // {timings, hijri} — تقرأه بقية الوحدات
 
 const Home = (() => {
+  let loadedDay = null; // اليوم الذي حُمّلت أوقاته — لتحديثها إن بقي التطبيق مفتوحاً
+
   const REASON_TEXT = {
     after_fajr: 'صلّيت الفجر؟ أتمم أذكارك',   after_dhuhr: 'صلّيت الظهر؟ أتمم أذكارك',
     after_asr: 'صلّيت العصر؟ أتمم أذكارك',    after_maghrib: 'صلّيت المغرب؟ أتمم أذكارك',
@@ -62,7 +64,12 @@ const Home = (() => {
   }
 
   // العدّاد يتحدث وحده ما دام تبويب الرئيسية ظاهراً
-  setInterval(() => { if (el('ptimesBar')) renderPTimes(); }, 30000);
+  setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    if (loadedDay !== new Date().toDateString()) { refreshTimes(); return; } // دخل يوم جديد
+    if (resetPrayerProgress()) render(); // دخل وقت صلاة → أذكار ما بعدها من جديد
+    else if (el('ptimesBar')) renderPTimes();
+  }, 30000);
 
   function renderHijri() {
     el('homeHijri').textContent = PT_TODAY ? PT_TODAY.hijri : '';
@@ -156,8 +163,10 @@ const Home = (() => {
   }
 
   async function refreshTimes() {
+    loadedDay = new Date().toDateString();
     PT_TODAY = await PrayerTimes.getToday();
     resetDailyProgress(); // الفجر الحقيقي متاح الآن — أعد التحقق من حدود اليوم
+    resetPrayerProgress();
     render();
     if (typeof Notify !== 'undefined') Notify.schedule();
   }

@@ -1,0 +1,30 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const DATA = require('../js/data.js');
+
+const cat = id => DATA.categories.find(c => c.id === id).azkar;
+const all = DATA.categories.flatMap(c => c.azkar || []);
+
+test('كل ذكر له معرّف فريد ونص وعدد ومصدر', () => {
+  assert.equal(new Set(all.map(z => z.id)).size, all.length);
+  for (const z of all) {
+    assert.ok(z.text && z.source, `الذكر ${z.id} ناقص`);
+    assert.ok(Number.isInteger(z.count) && z.count > 0, `عدد الذكر ${z.id}`);
+  }
+});
+
+test('لا نص مبتور — الآيات تُعرض كاملة', () => {
+  for (const z of all) assert.ok(!/\.\.\.|…/.test(z.text), `الذكر ${z.id} مبتور`);
+});
+
+test('الآيات المشتركة متطابقة في الصباح والمساء والنوم', () => {
+  const quran = id => cat(id).filter(z => z.text.includes('﴿')).map(z => z.text);
+  assert.equal(quran('morning').length, 4);
+  assert.deepEqual(quran('evening'), quran('morning'));
+  assert.deepEqual(quran('sleep'), quran('morning'));
+});
+
+test('أذكار الصباح لا تقول أمسينا والعكس في مطلعها', () => {
+  for (const z of cat('morning')) assert.doesNotMatch(z.text, /^أَمْسَيْنَا/);
+  for (const z of cat('evening')) assert.doesNotMatch(z.text, /^أَصْبَحْنَا/);
+});

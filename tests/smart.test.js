@@ -45,3 +45,16 @@ test('nextPrayer: الصلاة القادمة بالدقائق', () => {
   assert.equal(Smart.nextPrayer(1300, T).minutes, 24 * 60 - 1300 + 260);
   assert.equal(Smart.nextPrayer(915, null), null);
 });
+
+test('بعد منتصف الليل وقبل الفجر: النوم لا الصباح', () => {
+  assert.equal(Smart.suggest(60, T, none).catId, 'sleep');
+  assert.equal(Smart.suggest(60, null, none).catId, 'sleep');
+  assert.equal(Smart.suggest(5 * 60, null, none).catId, 'morning');
+});
+
+test('currentPrayer: آخر صلاة دخل وقتها', () => {
+  assert.equal(Smart.currentPrayer(260, T), 'fajr');
+  assert.equal(Smart.currentPrayer(939, T), 'dhuhr');
+  assert.equal(Smart.currentPrayer(100, T), 'isha');
+  assert.equal(Smart.currentPrayer(100, null), null);
+});

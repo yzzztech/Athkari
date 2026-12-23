@@ -24,7 +24,6 @@ const state = {
 
 let quranSurahs = null;
 let currentSurah = null;
-let currentAyahs = [];
 
 // ─── Init ────────────────────────────────
 function init() {
@@ -47,20 +46,24 @@ function init() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       resetDailyProgress();
-      if (typeof Home !== 'undefined') Home.render();
-      if (typeof Notify !== 'undefined') Notify.schedule();
+      Home.refreshTimes(); // قد يكون يوماً جديداً — يعيد الرسم والجدولة
       updateStreakDisplay();
     }
   });
 }
 
 // ─── Persistence ─────────────────────────
+function systemTheme() {
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
 function loadState() {
+  state.theme = systemTheme(); // أول زيارة: نتبع مظهر الجهاز
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const saved = JSON.parse(raw);
-      state.theme = saved.theme || 'light';
+      state.theme = saved.theme || systemTheme();
       state.completed = saved.completed || {};
       state.counters = saved.counters || {};
       state.quranPos = saved.quranPos || null;
@@ -123,9 +126,29 @@ function resetDailyProgress() {
   try { localStorage.setItem('athkari_progress_day', today); } catch (e) {}
 }
 
+// أذكار ما بعد الصلاة تُقال خمس مرات في اليوم: تُصفّر مع دخول وقت كل صلاة
+function resetPrayerProgress() {
+  if (!PT_TODAY || document.getElementById('cardsScreen').classList.contains('open')) return false;
+  const now = new Date();
+  const slot = StreakStore.todayStr() + ':' +
+    Smart.currentPrayer(now.getHours() * 60 + now.getMinutes(), PT_TODAY.timings);
+  let last = null;
+  try { last = localStorage.getItem('athkari_prayer_slot'); } catch (e) {}
+  if (last === slot) return false;
+  try { localStorage.setItem('athkari_prayer_slot', slot); } catch (e) { return false; }
+  if (!last) return false; // أول تشغيل — لا نمسح تقدماً قائماً
+  AZKAR_DATA.categories.find(c => c.id === 'after_prayer').azkar.forEach(z => {
+    delete state.completed[`after_prayer-${z.id}`];
+    delete state.counters[`after_prayer-${z.id}`];
+  });
+  saveState();
+  return true;
+}
+
 // ─── Theme ───────────────────────────────
 function applyTheme() {
   document.documentElement.setAttribute('data-theme', state.theme);
+  document.querySelector('meta[name="theme-color"]').content = state.theme === 'dark' ? '#1c1c1e' : '#0D9488';
 }
 
 function toggleTheme() {
@@ -282,7 +305,7 @@ async function renderQuranTab() {
   if (state.quranView === 'bookmarks') { showBookmarks(); return; }
   if (state.quranView === 'reading' && currentSurah) {
     // Already in reading view — re-render
-    await openSurah(currentSurah, true);
+    await openSurah(currentSurah);
     return;
   }
 
@@ -329,11 +352,10 @@ async function renderQuranTab() {
 
   if (!quranSurahs) {
     try {
-      const res = await fetch(`${QURAN_API}/surah`);
-      const data = await res.json();
-      quranSurahs = data.data;
-      renderQuranTab();
+      quranSurahs = await fetchQuran('surah');
+      if (state.activeTab === 'quran' && state.quranView === 'list') renderQuranTab();
     } catch(e) {
+      if (state.activeTab !== 'quran' || state.quranView !== 'list') return;
       main.innerHTML = '<div class="quran-error">❌ تعذّر تحميل المصحف. تأكد من اتصالك بالإنترنت.</div>';
     }
   }
@@ -394,7 +416,35 @@ function getSurahType(num) {
   return madani.includes(num) ? 'مدنية' : 'مكية';
 }
 
-async function openSurah(surahNum, silent) {
+let quranJump = null; // {surah, ayah} — آية مطلوبة بعينها (من الإشارات)
+
+function openAyah(surah, ayah) {
+  quranJump = { surah, ayah };
+  state.quranActiveTab = 'reading';
+  openSurah(surah);
+}
+
+// يصل الرد وقد غادر المستخدم السورة أو التبويب → لا نكتب فوق المعروض
+function quranViewIs(surahNum, tab) {
+  return state.activeTab === 'quran' && state.quranView === 'reading' &&
+    currentSurah === surahNum && state.quranActiveTab === tab;
+}
+
+async function fetchQuran(path) {
+  const res = await fetch(`${QURAN_API}/${path}`);
+  if (!res.ok) throw new Error('quran api ' + res.status);
+  return (await res.json()).data;
+}
+
+// المصدر يدمج البسملة في أول آية من كل سورة — نعرضها منفصلة، فنزيلها من نص الآية
+function ayahText(surahNum, ayah) {
+  if (ayah.numberInSurah !== 1 || surahNum === 1 || surahNum === 9) return ayah.text;
+  const words = ayah.text.replace(/^\uFEFF/, '').split(' ');
+  return normalizeArabic(words.slice(0, 4).join(' ')) === 'بسم الله الرحمن الرحيم' && words.length > 4
+    ? words.slice(4).join(' ') : ayah.text;
+}
+
+async function openSurah(surahNum) {
   state.quranView = 'reading';
   currentSurah = surahNum;
   state.quranActiveTab = state.quranActiveTab || 'reading';
@@ -451,9 +501,8 @@ async function loadReadingTab(surahNum) {
   if (!content) return;
 
   try {
-    const res = await fetch(`${QURAN_API}/surah/${surahNum}`);
-    const data = await res.json();
-    currentAyahs = data.data.ayahs;
+    const surah = await fetchQuran(`surah/${surahNum}`);
+    if (!quranViewIs(surahNum, 'reading')) return;
 
     let html = '<div class="quran-ayahs" id="quranAyahs">';
 
@@ -462,14 +511,14 @@ async function loadReadingTab(surahNum) {
       html += '<div class="bismillah">﷽</div>';
     }
 
-    data.data.ayahs.forEach(ayah => {
+    surah.ayahs.forEach(ayah => {
       const isBookmarked = state.quranBookmarks.some(b => b.surah === surahNum && b.ayah === ayah.numberInSurah);
       const isHighlighted = state.quranPos && state.quranPos.surah === surahNum && state.quranPos.ayah === ayah.numberInSurah;
       html += `
         <div class="quran-ayah ${isHighlighted ? 'highlight' : ''}"
              id="ayah-${surahNum}-${ayah.numberInSurah}"
              data-surah="${surahNum}" data-ayah="${ayah.numberInSurah}"
-             onclick="tapAyah(${surahNum}, ${ayah.numberInSurah})">
+             onclick="tapAyah(event, ${surahNum}, ${ayah.numberInSurah})">
           <div class="ayah-controls">
             <button class="ayah-bookmark ${isBookmarked ? 'bookmarked' : ''}"
                     data-surah="${surahNum}" data-ayah="${ayah.numberInSurah}"
@@ -478,20 +527,21 @@ async function loadReadingTab(surahNum) {
             </button>
             <span class="ayah-number">${ayah.numberInSurah}</span>
           </div>
-          <div class="ayah-text">${ayah.text}</div>
+          <div class="ayah-text">${ayahText(surahNum, ayah)}</div>
         </div>`;
     });
     html += '</div>';
     content.innerHTML = html;
 
     // Scroll to position
-    if (state.quranPos && state.quranPos.surah === surahNum) {
-      setTimeout(() => {
-        const target = document.getElementById(`ayah-${surahNum}-${state.quranPos.ayah}`);
-        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 300);
+    const goTo = [quranJump, state.quranPos].find(p => p && p.surah === surahNum);
+    quranJump = null;
+    if (goTo) {
+      const target = document.getElementById(`ayah-${surahNum}-${goTo.ayah}`);
+      if (target) target.scrollIntoView({ block: 'center' });
     }
   } catch(e) {
+    if (!quranViewIs(surahNum, 'reading')) return;
     content.innerHTML = '<div class="quran-error">❌ تعذّر تحميل الآيات.</div>';
   }
 }
@@ -506,38 +556,50 @@ function cleanApiText(text) {
     .trim();
 }
 
+// التفسير الميسر: السورة كلها بطلبين. ابن كثير طويل → يُجلب لكل آية عند الطلب
 async function loadTafsirTab(surahNum) {
   const content = document.getElementById('quranTabContent');
   if (!content) return;
-  content.innerHTML = '<div class="quran-loading">⏳ جارِ تحميل التفسير من تفسير ابن كثير...</div>';
+  content.innerHTML = '<div class="quran-loading">⏳ جارِ تحميل التفسير الميسر...</div>';
 
   try {
-    const ayahCount = quranSurahs?.find(s => s.number === surahNum)?.numberOfAyahs || 7;
-    let html = '<div class="quran-ayahs tafsir-view">';
-
-    for (let a = 1; a <= ayahCount; a++) {
-      try {
-        const tafsirRes = await fetch(`${SURAH_API}/aya/tafsir-katheer/${surahNum}/${a}`);
-        const tafsirData = await tafsirRes.json();
-        const ayahRes = await fetch(`${QURAN_API}/ayah/${surahNum}/${a}`);
-        const ayahData = await ayahRes.json();
-        const ayahText = ayahData.data?.text || '';
-        const tafsirText = tafsirData.content ? cleanApiText(tafsirData.content) : '';
-
-        html += `
-          <div class="quran-ayah tafsir-ayah" id="ayah-${surahNum}-${a}">
-            <div class="ayah-controls"><span class="ayah-number">${a}</span></div>
-            <div class="ayah-text">${ayahText}</div>
-            ${tafsirText ? `<div class="tafsir-content">${renderMD(tafsirText)}</div>` : ''}
-          </div>`;
-      } catch(e) {
-        html += `<div class="quran-ayah"><span class="ayah-number">${a}</span><div class="quran-error-sm">تعذّر تحميل التفسير</div></div>`;
-      }
-    }
-    html += '</div>';
-    content.innerHTML = html;
+    const [surah, tafsir] = await Promise.all([
+      fetchQuran(`surah/${surahNum}`),
+      fetchQuran(`surah/${surahNum}/ar.muyassar`),
+    ]);
+    if (!quranViewIs(surahNum, 'tafsir')) return;
+    content.innerHTML = '<div class="quran-ayahs tafsir-view">' + surah.ayahs.map((ayah, i) => {
+      const n = ayah.numberInSurah;
+      return `
+        <div class="quran-ayah tafsir-ayah" id="ayah-${surahNum}-${n}">
+          <div class="ayah-controls"><span class="ayah-number">${n}</span></div>
+          <div class="ayah-text">${ayahText(surahNum, ayah)}</div>
+          <div class="tafsir-content">
+            <p>${escapeHTML(tafsir.ayahs[i]?.text)}</p>
+            <button class="link-btn" onclick="loadKatheer(this,${surahNum},${n})">تفسير ابن كثير</button>
+          </div>
+        </div>`;
+    }).join('') + '</div>';
   } catch(e) {
+    if (!quranViewIs(surahNum, 'tafsir')) return;
     content.innerHTML = '<div class="quran-error">❌ تعذّر تحميل التفسير.</div>';
+  }
+}
+
+async function loadKatheer(btn, surah, ayah) {
+  btn.disabled = true;
+  btn.textContent = '⏳';
+  try {
+    const res = await fetch(`${SURAH_API}/aya/tafsir-katheer/${surah}/${ayah}`);
+    if (!res.ok) throw new Error('tafsir api ' + res.status);
+    const text = cleanApiText((await res.json()).content || '');
+    if (!text) throw new Error('empty');
+    const div = document.createElement('div');
+    div.innerHTML = '<strong>تفسير ابن كثير</strong>' + renderMD(text);
+    btn.replaceWith(div);
+  } catch(e) {
+    btn.disabled = false;
+    btn.textContent = 'تعذّر تحميل ابن كثير — أعد المحاولة';
   }
 }
 
@@ -547,13 +609,12 @@ async function loadEerabTab(surahNum) {
   content.innerHTML = '<div class="quran-loading">⏳ جارِ تحميل الإعراب...</div>';
 
   try {
-    const res = await fetch(`${QURAN_API}/surah/${surahNum}`);
-    const data = await res.json();
-    currentAyahs = data.data.ayahs;
+    const surah = await fetchQuran(`surah/${surahNum}`);
+    if (!quranViewIs(surahNum, 'eerab')) return;
 
     let html = '<div class="quran-ayahs">';
-    for (const ayah of data.data.ayahs) {
-      const words = ayah.text.split(' ');
+    for (const ayah of surah.ayahs) {
+      const words = ayahText(surahNum, ayah).split(' ');
       html += `<div class="quran-ayah" id="ayah-${surahNum}-${ayah.numberInSurah}">
         <div class="ayah-controls"><span class="ayah-number">${ayah.numberInSurah}</span></div>
         <div class="ayah-text">`;
@@ -652,9 +713,9 @@ function showBookmarks() {
   main.innerHTML = `
     <div class="bookmarks-list">
       ${state.quranBookmarks.map(b => `
-        <div class="bookmark-item" onclick="openSurah(${b.surah});setTimeout(()=>{const el=document.getElementById('ayah-${b.surah}-${b.ayah}');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})},500)">
+        <div class="bookmark-item" onclick="openAyah(${b.surah}, ${b.ayah})">
           <span class="bookmark-ref">📖 ${getSurahName(b.surah)} — آية ${b.ayah}</span>
-          <span class="bookmark-text">${truncateText(b.text, 60)}</span>
+          <span class="bookmark-text">${escapeHTML(truncateText(b.text, 60))}</span>
           <button class="bookmark-delete" onclick="event.stopPropagation();toggleBookmark(${b.surah},${b.ayah});showBookmarks()">✕</button>
         </div>
       `).join('')}
@@ -667,7 +728,8 @@ function saveReadingPos(surah, ayah) {
   saveState();
 }
 
-function tapAyah(surah, ayah) {
+function tapAyah(e, surah, ayah) {
+  if (e.target.closest('.ayah-bookmark')) return; // زر الإشارة له معالجه
   // Remove highlight from previous ayah
   document.querySelectorAll('.quran-ayah.highlight').forEach(el => el.classList.remove('highlight'));
   // Highlight this ayah
@@ -689,6 +751,11 @@ function quranFontSize(delta) {
 // ═══════════════════════════════════════════
 //  PRAYER TAB
 // ═══════════════════════════════════════════
+
+function rakaatText(n) {
+  if (typeof n !== 'number') return n || '';
+  return n === 1 ? 'ركعة' : n === 2 ? 'ركعتان' : `${n} ركعات`;
+}
 
 function renderPrayerTab() {
   const main = document.getElementById('mainContent');
@@ -723,7 +790,7 @@ function renderPrayerTab() {
           <div class="prayer-card" onclick="this.classList.toggle('expanded')">
             <div class="prayer-card-header">
               <span class="prayer-card-name">🕌 ${p.name}</span>
-              <span class="prayer-card-count">${p.rakaat} ركعات</span>
+              <span class="prayer-card-count">${rakaatText(p.rakaat)}</span>
             </div>
             <div class="prayer-card-desc">${p.sunnah || ''} · ${p.time || ''}</div>
             <div class="prayer-card-detail">${p.sunnah ? '<p>' + p.sunnah + '</p>' : ''}${p.time ? '<p>الوقت: ' + p.time + '</p>' : ''}</div>
@@ -741,7 +808,7 @@ function renderPrayerTab() {
           <div class="prayer-card" onclick="this.classList.toggle('expanded')">
             <div class="prayer-card-header">
               <span class="prayer-card-name">☀️ ${p.name}</span>
-              <span class="prayer-card-count">${p.rakaat} ركعات</span>
+              <span class="prayer-card-count">${rakaatText(p.rakaat)}</span>
             </div>
             <div class="prayer-card-desc">${p.note || ''}</div>
             <div class="prayer-card-detail">${p.note || ''}</div>
@@ -764,7 +831,7 @@ function renderPrayerTab() {
           <div class="prayer-card" onclick="this.classList.toggle('expanded')">
             <div class="prayer-card-header">
               <span class="prayer-card-name">🕌 ${p.title || p.name || ''}</span>
-              <span class="prayer-card-count">${typeof p.rakaat === 'number' ? p.rakaat + ' ركعات' : (p.rakaat || '')}</span>
+              <span class="prayer-card-count">${rakaatText(p.rakaat)}</span>
             </div>
             <div class="prayer-card-desc">${p.desc || ''}</div>
             <div class="prayer-card-detail">${detailParts.join('')}</div>
@@ -781,6 +848,12 @@ function renderPrayerTab() {
 //  MORE TAB
 // ═══════════════════════════════════════════
 
+async function toggleReminders() {
+  const on = await Notify.toggle();
+  if (!on && Notification.permission === 'denied') showToast('الإشعارات محظورة من إعدادات المتصفح');
+  renderMoreTab();
+}
+
 function renderMoreTab() {
   const main = document.getElementById('mainContent');
   hideSubHeader();
@@ -795,6 +868,18 @@ function renderMoreTab() {
         </div>
       </div>
     </div>
+
+    ${Notify.supported() ? `
+    <div class="grouped-section">
+      <div class="grouped-header">التذكيرات</div>
+      <div class="grouped-list">
+        <div class="grouped-item" onclick="toggleReminders()">
+          <span class="grouped-item-title">🔔 تذكير الصباح والمساء</span>
+          <span class="settings-value">${Notify.isOn() ? 'مفعّل' : 'متوقف'}</span>
+        </div>
+      </div>
+      <div class="grouped-header">تصل التذكيرات ما دام التطبيق مفتوحاً، وتحتاج تحديد موقعك</div>
+    </div>` : ''}
 
     <div class="grouped-section">
       <div class="grouped-header">المصحف</div>
@@ -814,7 +899,7 @@ function renderMoreTab() {
       <div class="grouped-header">عن التطبيق</div>
       <div class="grouped-list">
         <div class="grouped-item">
-          <span class="grouped-item-title">📿 أذكاري v3.0</span>
+          <span class="grouped-item-title">📿 أذكاري v3.1</span>
           <span class="grouped-item-subtitle">تطبيق أذكار يومية ومصحف ودليل الصلاة</span>
         </div>
       </div>
@@ -921,7 +1006,7 @@ function setupSearch() {
         result += escapeHTML(text[i]);
       }
     }
-    return result;
+    return result.replace(/<\/mark>([^<]*?)<mark>/g, '$1'); // تمييز متصل — الفصل بين الحروف يكسر اتصال الخط العربي
   }
 
   function doSearch(query) {

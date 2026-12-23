@@ -23,19 +23,28 @@ const Smart = {
       if (nowMin >= t.asr && nowMin < t.maghrib && !has('evening')) {
         return { catId: 'evening', reason: 'evening' };
       }
-      if (nowMin >= t.isha && !has('sleep')) {
+      // بعد العشاء، ويمتد بعد منتصف الليل حتى الفجر
+      if ((nowMin >= t.isha || nowMin < t.fajr) && !has('sleep')) {
         return { catId: 'sleep', reason: 'night' };
       }
     } else {
       // بدون أوقات صلاة: ساعة الجهاز فقط — التطبيق لا يتعطل أبداً
-      if (nowMin < 11 * 60 && !has('morning')) return { catId: 'morning', reason: 'clock' };
+      if ((nowMin >= 21 * 60 || nowMin < 4 * 60) && !has('sleep')) return { catId: 'sleep', reason: 'clock' };
+      if (nowMin >= 4 * 60 && nowMin < 11 * 60 && !has('morning')) return { catId: 'morning', reason: 'clock' };
       if (nowMin >= 15 * 60 && nowMin < 19 * 60 && !has('evening')) return { catId: 'evening', reason: 'clock' };
-      if (nowMin >= 21 * 60 && !has('sleep')) return { catId: 'sleep', reason: 'clock' };
     }
     // الافتراضي: أقرب ورد أساسي ناقص
     if (!has('morning')) return { catId: 'morning', reason: 'catchup' };
     if (!has('evening')) return { catId: 'evening', reason: 'catchup' };
     return { catId: null, reason: 'done' };
+  },
+
+  // آخر صلاة دخل وقتها (قبل الفجر = عشاء الليلة الماضية)
+  currentPrayer(nowMin, timings) {
+    if (!timings) return null;
+    let cur = 'isha';
+    for (const k of ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']) if (nowMin >= timings[k]) cur = k;
+    return cur;
   },
 
   nextPrayer(nowMin, timings) {

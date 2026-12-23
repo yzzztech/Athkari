@@ -32,7 +32,8 @@ const PrayerTimes = (() => {
       if (!navigator.geolocation) return resolve(null);
       navigator.geolocation.getCurrentPosition(
         pos => {
-          const loc = { lat: +pos.coords.latitude.toFixed(4), lon: +pos.coords.longitude.toFixed(4), label: 'موقعي الحالي' };
+          // منزلتان عشريتان (~1 كم): تكفي لأوقات الصلاة ولا تكشف الموقع الدقيق
+          const loc = { lat: +pos.coords.latitude.toFixed(2), lon: +pos.coords.longitude.toFixed(2), label: 'موقعي الحالي' };
           setLocation(loc);
           resolve(loc);
         },
