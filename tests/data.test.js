@@ -22,9 +22,14 @@ test('الآيات المشتركة متطابقة في الصباح والمس�
   assert.equal(quran('morning').length, 4);
   assert.deepEqual(quran('evening'), quran('morning'));
   assert.deepEqual(quran('sleep'), quran('morning'));
+  assert.deepEqual(quran('after_prayer'), quran('morning'));
 });
 
 test('أذكار الصباح لا تقول أمسينا والعكس في مطلعها', () => {
   for (const z of cat('morning')) assert.doesNotMatch(z.text, /^أَمْسَيْنَا/);
   for (const z of cat('evening')) assert.doesNotMatch(z.text, /^أَصْبَحْنَا/);
+});
+
+test('أذكار بعد الصلاة كاملة بترتيبها وأعدادها', () => {
+  assert.deepEqual(cat('after_prayer').map(z => z.count), [3, 1, 1, 1, 33, 33, 33, 1, 1, 1, 1, 1, 1, 10, 1, 7]);
 });
