@@ -21,7 +21,7 @@ test('الآيات المشتركة متطابقة في الصباح والمس�
   const quran = id => cat(id).filter(z => z.text.includes('﴿')).map(z => z.text);
   assert.equal(quran('morning').length, 4);
   assert.deepEqual(quran('evening'), quran('morning'));
-  assert.deepEqual(quran('sleep'), quran('morning'));
+  for (const v of quran('morning')) assert.ok(quran('sleep').includes(v));
   assert.deepEqual(quran('after_prayer'), quran('morning'));
 });
 
@@ -38,4 +38,8 @@ test('الصباح والمساء كاملان بترتيب حصن المسلم 
   const counts = id => cat(id).map(z => z.count);
   assert.deepEqual(counts('morning'), [1, 3, 3, 3, 1, 1, 1, 4, 1, 3, 3, 7, 1, 1, 3, 3, 1, 1, 1, 100, 100, 3, 1, 100, 10]);
   assert.deepEqual(counts('evening'), [1, 3, 3, 3, 1, 1, 1, 4, 1, 3, 3, 7, 1, 1, 3, 3, 1, 1, 1, 100, 10, 100, 3, 10]);
+});
+
+test('أذكار النوم كاملة بترتيبها وأعدادها', () => {
+  assert.deepEqual(cat('sleep').map(z => z.count), [3, 3, 3, 1, 1, 1, 1, 3, 1, 33, 33, 34, 1, 1, 1, 1, 1]);
 });
