@@ -42,7 +42,13 @@ function init() {
   Home.refreshTimes(); // أوقات الصلاة بالخلفية ثم يعاد الرسم
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js'); // مسار نسبي → scope تحت /Athkari/
+    navigator.serviceWorker.register('sw.js');
+    navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.open) openFromNotification(e.data.open); });
+  }
+  const target = new URLSearchParams(location.search).get('open');
+  if (target) {
+    history.replaceState(null, '', location.pathname);
+    openFromNotification(target);
   }
 
   document.addEventListener('visibilitychange', () => {
@@ -310,6 +316,7 @@ function renderHomeTab() {
       <button class="ghost-btn home-all" onclick="navigateTo('azkar')">كل الأذكار ←</button>
       <h2 class="section-title">أسبوعك</h2>
       <div class="home-week" id="homeWeek"></div>
+      <div id="notifyCard"></div>
       <div id="installCard"></div>
     </div>
   `;
@@ -875,10 +882,40 @@ function renderPrayerTab() {
 //  MORE TAB
 // ═══════════════════════════════════════════
 
-async function toggleReminders() {
-  const on = await Notify.toggle();
-  if (!on && Notification.permission === 'denied') showToast('الإشعارات محظورة من إعدادات المتصفح');
-  renderMoreTab();
+async function enableNotifications(done) {
+  const result = await Notify.enable();
+  showToast({
+    on: 'فُعّلت التنبيهات',
+    denied: 'الإشعارات غير مسموحة — فعّلها من إعدادات الجهاز',
+    location: 'حدّد موقعك أولاً لحساب أوقات الصلاة',
+    error: 'تعذّر التفعيل، تأكد من الاتصال وحاول مجدداً',
+  }[result]);
+  done();
+}
+
+function renderMoreIfOpen() { if (state.activeTab === 'more') renderMoreTab(); }
+
+async function toggleNotifications() {
+  if (!Notify.isOn()) return enableNotifications(renderMoreIfOpen);
+  await Notify.disable();
+  showToast('أُوقفت التنبيهات');
+  renderMoreIfOpen();
+}
+
+async function toggleNotifyKind(kind) {
+  if (await Notify.toggleKind(kind) === false) showToast('تعذّر الحفظ، تأكد من الاتصال');
+  renderMoreIfOpen();
+}
+
+async function testNotification() {
+  try { await Notify.test(); showToast('أُرسل — يصلك خلال ثوانٍ'); }
+  catch (e) { showToast('تعذّر الإرسال، حاول بعد دقيقة'); }
+}
+
+// الضغط على إشعار يفتح قسمه
+function openFromNotification(target) {
+  if (target === 'quran') { Cards.forceClose(); navigateTo('quran'); }
+  else if (AZKAR_DATA.categories.some(c => c.id === target && c.azkar)) { Cards.forceClose(); Cards.open(target); }
 }
 
 function renderMoreTab() {
@@ -910,12 +947,22 @@ function renderMoreTab() {
     </div>
 
     <div class="grouped-section">
-      <div class="grouped-header">الصلاة والتذكير</div>
+      <div class="grouped-header">الصلاة</div>
       <div class="grouped-list">
         ${row('الموقع', loc ? escapeHTML(loc.label || 'محدد') : 'غير محدد', "navigateTo('home');Home.askCity()")}
-        ${Notify.supported() ? row('تذكير الصباح والمساء', Notify.isOn() ? 'مفعّل' : 'متوقف', 'toggleReminders()') : ''}
       </div>
-      ${Notify.supported() ? '<p class="grouped-note">يصل التذكير ما دام التطبيق مفتوحاً، ويحتاج تحديد الموقع.</p>' : ''}
+    </div>
+
+    <div class="grouped-section">
+      <div class="grouped-header">التنبيهات</div>
+      ${Notify.supported() ? `
+      <div class="grouped-list">
+        ${row('التنبيهات', Notify.isOn() ? 'مفعّلة' : 'متوقفة', 'toggleNotifications()')}
+        ${Notify.isOn() ? Object.entries(Notify.KINDS).map(([k, name]) => row(name, Notify.has(k) ? '✓' : 'متوقف', `toggleNotifyKind('${k}')`)).join('') +
+          row('أرسل تنبيهاً تجريبياً', '', 'testNotification()') : ''}
+      </div>
+      <p class="grouped-note">تصلك والتطبيق مغلق وتحتاج اتصالاً بالإنترنت. لإرسالها يُحفظ على خادم التطبيق موقعك التقريبي (نحو 1 كم) ومعرّف جهازك للإشعارات، ويُحذفان عند الإيقاف.</p>` : `
+      <p class="grouped-note">التنبيهات غير متاحة هنا. على الآيفون: أضف أذكاري إلى الشاشة الرئيسية (iOS 16.4 أو أحدث) وافتحه منها.</p>`}
     </div>
 
     <div class="grouped-section">
@@ -931,7 +978,7 @@ function renderMoreTab() {
       <div class="grouped-list">
         ${row('شارك أذكاري', '', 'shareApp()')}
         <div class="grouped-item">
-          <span class="grouped-item-title">أذكاري 3.2</span>
+          <span class="grouped-item-title">أذكاري 3.6</span>
           <span class="settings-value">مجاني وبلا إعلانات</span>
         </div>
       </div>

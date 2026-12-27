@@ -17,3 +17,9 @@ test('كل ما تطلبه الصفحة مخزّن للعمل بلا إنترن�
   const icons = JSON.parse(read('manifest.json')).icons.map(i => i.src);
   for (const f of [...local, ...fonts, ...icons]) assert.ok(cached.includes(f), `${f} ليس في كاش sw.js`);
 });
+
+test('رقم الإصدار واحد في كل مكان', () => {
+  const v = JSON.parse(read('package.json')).version;
+  assert.ok(read('sw.js').includes(`'athkari-v${v}'`));
+  assert.ok(read('js/app.js').includes(`أذكاري ${v.split('.').slice(0, 2).join('.')}</span>`));
+});

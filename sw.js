@@ -1,7 +1,7 @@
 /* أذكاري — Service Worker
    static: cache-first · APIs خارجية: network-first مع رجوع للكاش */
 
-const CACHE = 'athkari-v3.5.0'; // ⚠️ حدّث الرقم مع كل نشر يغيّر الأصول
+const CACHE = 'athkari-v3.6.0'; // ⚠️ حدّث الرقم مع كل نشر يغيّر الأصول
 
 const API_CACHE = 'athkari-api'; // ثابت الاسم: ما فتحه المستخدم من المصحف يبقى بعد التحديثات
 
@@ -81,10 +81,30 @@ self.addEventListener('fetch', e => {
   }
 });
 
+// كل رسالة دفع يجب أن تعرض إشعاراً، وإلا ألغى iOS الاشتراك
+self.addEventListener('push', e => {
+  let m = {};
+  try { m = e.data.json(); } catch (err) {}
+  e.waitUntil(self.registration.showNotification(m.title || 'أذكاري', {
+    body: m.body || '',
+    icon: 'assets/icon-192.png',
+    badge: 'assets/icon-192.png',
+    dir: 'rtl',
+    lang: 'ar',
+    tag: m.tag || 'athkari', // الأحدث من نوعه يستبدل السابق
+    renotify: true,
+    data: { open: m.open || '' },
+  }));
+});
+
 self.addEventListener('notificationclick', e => {
   e.notification.close();
+  const open = (e.notification.data && e.notification.data.open) || '';
   e.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true })
-      .then(list => list.length ? list[0].focus() : clients.openWindow('./'))
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async list => {
+      if (!list.length) return clients.openWindow(open ? `./?open=${open}` : './');
+      if (open) list[0].postMessage({ open });
+      return list[0].focus();
+    })
   );
 });

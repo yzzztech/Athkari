@@ -30,6 +30,22 @@ const Home = (() => {
     renderGrid();
     renderLocation();
     renderInstall();
+    renderNotifyOffer();
+  }
+
+  // عرض التفعيل مرة واحدة حتى يفعّل أو يخفيه — الإذن لا يُطلب إلا بضغطة
+  function renderNotifyOffer() {
+    const box = el('notifyCard');
+    if (!Notify.shouldOffer()) { box.innerHTML = ''; return; }
+    box.innerHTML = `
+      <div class="info-card">
+        <strong>فعّل التنبيهات</strong>
+        <p>أوقات الصلاة والأذكار وورد القرآن، تصلك والتطبيق مغلق. يُحفظ لذلك موقعك التقريبي على خادم التطبيق.</p>
+        <button class="primary-btn" id="notifyOnBtn">تفعيل</button>
+        <button class="ghost-btn" id="notifyHideBtn">ليس الآن</button>
+      </div>`;
+    el('notifyOnBtn').addEventListener('click', () => enableNotifications(renderNotifyOffer));
+    el('notifyHideBtn').addEventListener('click', () => { Notify.hideOffer(); renderNotifyOffer(); });
   }
 
   // "4:12 ص" من دقائق منتصف الليل
@@ -160,7 +176,7 @@ const Home = (() => {
     resetDailyProgress(); // الفجر الحقيقي متاح الآن — أعد التحقق من حدود اليوم
     resetPrayerProgress();
     render();
-    if (typeof Notify !== 'undefined') Notify.schedule();
+    Notify.sync();
   }
 
   return { show, render, refreshTimes, askCity };

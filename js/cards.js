@@ -244,7 +244,6 @@ const Cards = (() => {
     document.getElementById('repeatBtn').addEventListener('click', () => restart());
     document.getElementById('doneCloseBtn').addEventListener('click', close);
     if (navigator.vibrate) navigator.vibrate([30, 60, 30, 60, 80]);
-    if (typeof Notify !== 'undefined') Notify.maybeAsk();
   }
 
   // إعادة القسم من أوله: تصفير عدّاداته ثم فتحه من البطاقة الأولى
