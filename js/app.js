@@ -187,6 +187,7 @@ function categoryTile(id) {
 function bindTiles(root) {
   root.querySelectorAll('.grid-item').forEach(btn => {
     btn.addEventListener('click', () => { haptic(); Cards.open(btn.dataset.cat); });
+    hapticButton(btn);
   });
 }
 
@@ -717,7 +718,7 @@ function toggleBookmark(surah, ayah) {
     state.quranBookmarks.push({ surah, ayah, text, addedAt: Date.now() });
     state.quranBookmarks.sort((a, b) => a.surah - b.surah || a.ayah - b.ayah);
     showToast('🔖 تمت الإشارة المرجعية');
-    if (navigator.vibrate) navigator.vibrate(20);
+    haptic();
   }
   saveQuranBookmarks();
   updateBookmarkUI(surah, ayah);
@@ -778,7 +779,7 @@ function tapAyah(e, surah, ayah) {
   if (el) el.classList.add('highlight');
   // Save reading position
   saveReadingPos(surah, ayah);
-  if (navigator.vibrate) navigator.vibrate(10);
+  haptic();
   showToast('📍 تم تحديد الموضع');
 }
 
@@ -1018,8 +1019,33 @@ function renderMD(text) {
   return html;
 }
 
-function haptic() {
-  if (navigator.vibrate) navigator.vibrate(10);
+// Android: نبضة أقصر من نحو 20ms لا تحرّك الهزاز في كثير من الأجهزة
+const HAPTIC = { tick: 30, done: [40, 60, 40], celebrate: [50, 70, 50, 70, 120] };
+function haptic(kind = 'tick') {
+  if (navigator.vibrate) navigator.vibrate(HAPTIC[kind]);
+}
+
+// iOS بلا navigator.vibrate، ولا يهز إلا حين تلمس الإصبع مباشرة label مرتبطاً بمفتاح نظام (switch).
+// استدعاء click() من الكود لم يعد يهز، لذلك يجب أن يقع اللمس على الـ label نفسه.
+const IOS_HAPTIC = !navigator.vibrate && 'switch' in HTMLInputElement.prototype && navigator.maxTouchPoints > 0;
+function hapticSwitch(id) {
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.setAttribute('switch', '');
+  input.setAttribute('aria-hidden', 'true');
+  input.className = 'haptic-switch';
+  input.tabIndex = -1;
+  if (id) input.id = id;
+  input.addEventListener('click', e => e.stopPropagation()); // النقرة المحوّلة ليست نقرة ثانية على الزر
+  return input;
+}
+function hapticButton(btn) {
+  if (!IOS_HAPTIC || btn.querySelector('.haptic-label')) return;
+  const label = document.createElement('label');
+  label.className = 'haptic-label';
+  label.setAttribute('aria-hidden', 'true');
+  label.append(hapticSwitch());
+  btn.append(label);
 }
 
 function showToast(msg) {
@@ -1160,6 +1186,7 @@ function setupEventListeners() {
   });
 
   // Tab bar navigation
+  document.querySelectorAll('.tab-bar-item').forEach(hapticButton);
   document.getElementById('tabBar').addEventListener('click', e => {
     const item = e.target.closest('.tab-bar-item');
     if (!item) return;

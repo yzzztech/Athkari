@@ -1648,3 +1648,13 @@ button.search-result-item { display: block; }
 .cards-stack:has(.zcard-done) + .cards-hint { visibility: hidden; }
 .grid-sub:empty { display: none; }
 .grid-item { justify-content: center; }
+
+/* ═══ الاهتزاز في iOS — انظر hapticButton في app.js ═══ */
+.haptic-switch { position: absolute; width: 1px; height: 1px; margin: 0; visibility: hidden; }
+.haptic-label { position: absolute; inset: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.tab-bar-item, .grid-item { position: relative; }
+.zcard-body { display: flex; flex-direction: column; }
+.zcard-body > * { flex-shrink: 0; }
+.zcard-tap { display: block; }
+.zcard-fill { flex: 1 0 0; } /* الفراغ أسفل البطاقة القصيرة قابل للّمس أيضاً */
+.zcard-counter { display: block; }

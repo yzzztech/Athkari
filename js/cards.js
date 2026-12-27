@@ -91,20 +91,28 @@ const Cards = (() => {
     const current = state.counters[keyFor(z)] || 0;
     el.innerHTML = `
       <div class="zcard-body">
+        <label class="zcard-tap">
         ${z.when ? `<div class="zcard-when">${escapeHTML(z.when)}</div>` : ''}
         <div class="zcard-text">${renderMD(z.text)}</div>
         ${z.source ? `<div class="zcard-source">${escapeHTML(z.source)}</div>` : ''}
+        </label>
         ${z.fadl ? `<details class="zcard-fadl"><summary>الفضل</summary>${renderMD(z.fadl)}</details>` : ''}
         <button class="link-btn zcard-share">مشاركة الذكر</button>
+        <label class="zcard-tap zcard-fill"></label>
       </div>
-      <div class="zcard-counter" aria-live="polite">
+      <label class="zcard-counter" aria-live="polite">
         <svg viewBox="0 0 64 64" class="zcard-ring" aria-hidden="true">
           <circle cx="32" cy="32" r="26" class="ring-bg"/>
           <circle cx="32" cy="32" r="26" class="ring-fill"
                   style="stroke-dasharray: ${CIRC}; stroke-dashoffset: ${ringOffset(current, z.count)}"/>
         </svg>
         <span class="zcard-count">${countHTML(current, z.count)}</span>
-      </div>`;
+      </label>`;
+    if (IOS_HAPTIC) {
+      const id = 'haptic-' + z.id;
+      el.append(hapticSwitch(id));
+      el.querySelectorAll('.zcard-tap, .zcard-counter').forEach(l => { l.htmlFor = id; });
+    }
     el.querySelector('.zcard-share').addEventListener('click', () => share(z));
     return el;
   }
@@ -126,8 +134,8 @@ const Cards = (() => {
     const el = e.currentTarget;
     drag = { el, startX: e.clientX, dx: 0, t: Date.now(), moved: false,
       onControl: !!e.target.closest('.zcard-fadl, .zcard-share') };
-    // على الأزرار و«الفضل» لا نلتقط المؤشر إلا إذا صار سحباً — الالتقاط المبكر يسرق نقرتها
-    if (!drag.onControl) capture(el, e);
+    // اللمس يتبع البطاقة تلقائياً؛ الالتقاط المبكر يسرق نقرة الأزرار و«الفضل» ونقرة الـ label (اهتزاز iOS)
+    if (!drag.onControl && e.pointerType === 'mouse') capture(el, e);
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', onUp);
     el.addEventListener('pointercancel', onUp);
@@ -168,7 +176,7 @@ const Cards = (() => {
     if (state.completed[key]) return flyOut(el); // مكتملة أصلاً → التالي
     const current = Math.min((state.counters[key] || 0) + 1, z.count);
     state.counters[key] = current;
-    if (navigator.vibrate) navigator.vibrate(10);
+    haptic();
     el.classList.remove('zcard-pulse');
     void el.offsetWidth; // إعادة تشغيل الأنيميشن
     el.classList.add('zcard-pulse');
@@ -176,7 +184,7 @@ const Cards = (() => {
     el.querySelector('.zcard-count').innerHTML = countHTML(current, z.count);
     if (current >= z.count) {
       state.completed[key] = true;
-      if (navigator.vibrate) navigator.vibrate([20, 50, 20]);
+      haptic('done');
       setTimeout(() => flyOut(el), 250);
     }
     saveState();
@@ -243,7 +251,7 @@ const Cards = (() => {
     if (nextBtn) nextBtn.addEventListener('click', () => open(next.catId));
     document.getElementById('repeatBtn').addEventListener('click', () => restart());
     document.getElementById('doneCloseBtn').addEventListener('click', close);
-    if (navigator.vibrate) navigator.vibrate([30, 60, 30, 60, 80]);
+    haptic('celebrate');
   }
 
   // إعادة القسم من أوله: تصفير عدّاداته ثم فتحه من البطاقة الأولى
